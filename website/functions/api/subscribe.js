@@ -67,6 +67,7 @@ export async function onRequestPost(context) {
   try {
     const verification = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
       method: 'POST',
+      signal: AbortSignal.timeout(10000),
       body: new URLSearchParams({ secret: env.TURNSTILE_SECRET_KEY, response: token }),
     });
     if (!verification.ok) return new Response('Verificatie tijdelijk niet beschikbaar.', { status: 503 });
@@ -99,6 +100,7 @@ export async function onRequestPost(context) {
   try {
     const resp = await fetch('https://api.brevo.com/v3/contacts', {
       method: 'POST',
+      signal: AbortSignal.timeout(10000),
       headers: {
         accept: 'application/json',
         'content-type': 'application/json',
