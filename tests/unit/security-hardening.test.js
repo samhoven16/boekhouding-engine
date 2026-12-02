@@ -173,14 +173,15 @@ describe('security: health gate',()=>{
 
 describe('security: bounded subscription API',()=>{
   function subscribe(body, options={}) {
-    const fetch=jest.fn(async url=>url.includes('siteverify') ? {ok:true,json:async()=>({success:!options.botFailure,hostname:options.hostname||'www.boekhoudbaar.nl',action:options.action||'gratis-sheet'})} : {ok:true,status:201});
-    const sandbox={Response,TextDecoder,Uint8Array,URL,URLSearchParams,console:{error:jest.fn()},fetch};
+    const timeout=jest.fn(()=>AbortSignal.abort());
+    const fetch=jest.fn(async url=>{if(options.timeoutAt && url.includes(options.timeoutAt)) throw new Error('timeout'); return url.includes('siteverify') ? {ok:true,json:async()=>({success:!options.botFailure,hostname:options.hostname||'www.boekhoudbaar.nl',action:options.action||'gratis-sheet'})} : {ok:true,status:201};});
+    const sandbox={AbortSignal:{timeout},Response,TextDecoder,Uint8Array,URL,URLSearchParams,console:{error:jest.fn()},fetch};
     const source=fs.readFileSync(path.resolve(__dirname,'../../website/functions/api/subscribe.js'),'utf8').replace(/export /g,'');
     vm.createContext(sandbox);vm.runInContext(source,sandbox);
     const env={BREVO_API_KEY:'fixture',TURNSTILE_SECRET_KEY:'fixture-secret'};
     if(options.noKey)delete env.BREVO_API_KEY;
     const request=new Request('https://www.boekhoudbaar.nl/api/subscribe',{method:'POST',headers:{origin:options.origin||'https://www.boekhoudbaar.nl','CF-Connecting-IP':'192.0.2.1','content-type':'application/json'},body:JSON.stringify(body)});
-    return {result:sandbox.onRequestPost({request,env}),fetch};
+    return {result:sandbox.onRequestPost({request,env}),fetch,timeout};
   }
   test.each([null,[],{}, {email:'test@example.nl'}, {email:'test@example.nl',toestemming:'true'}])('invalid body/consent %j fails',async body=>{
     const s=subscribe(body);expect((await s.result).status).toBe(400);expect(s.fetch).not.toHaveBeenCalled();
@@ -188,6 +189,13 @@ describe('security: bounded subscription API',()=>{
   test('missing configuration cannot falsely report success',async()=>expect((await subscribe({}, {noKey:true}).result).status).toBe(503));
   test('cross-origin subscription is rejected',async()=>expect((await subscribe({}, {origin:'https://evil.invalid'}).result).status).toBe(403));
   test.each([{botFailure:true},{hostname:'evil.invalid'},{action:'other-form'}])('failed or unrelated challenge cannot reach mail provider: %j',async options=>{const s=subscribe({email:'test@example.nl',toestemming:true,'cf-turnstile-response':'fixture-token'},options);expect((await s.result).status).toBe(403);expect(s.fetch.mock.calls.some(call=>call[0].includes('brevo'))).toBe(false);});
+  test.each([['siteverify',503],['brevo',502]])('provider timeout %s fails closed',async(timeoutAt,status)=>{
+    const s=subscribe({email:'test@example.nl',toestemming:true,'cf-turnstile-response':'fixture-token'},{timeoutAt});
+    expect((await s.result).status).toBe(status);
+    expect(s.timeout.mock.calls.every(call=>call[0]===10000)).toBe(true);
+    expect(s.fetch.mock.calls.every(call=>call[1].signal.aborted)).toBe(true);
+    if(timeoutAt==='siteverify')expect(s.fetch).toHaveBeenCalledTimes(1);
+  });
   test('large streamed payload is bounded',async()=>expect((await subscribe({x:'x'.repeat(5000)}).result).status).toBe(413));
   test('separate marketing consent, no resubscription of existing contact',async()=>{
     const s=subscribe({email:'test@example.nl',toestemming:true,'cf-turnstile-response':'fixture-token'});expect((await s.result).status).toBe(200);
