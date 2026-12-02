@@ -34,7 +34,7 @@ jobs:
           # Cloudflare "Bot Fight Mode" geeft die vaak een 403-challenge
           # in plaats van de echte site. Vorige versie faalde dagelijks
           # met "Website down" terwijl de site voor echte bezoekers OK is.
-          HTTP=$(curl -s -o /tmp/site.html -D /tmp/site.hdr \
+          HTTP=$(curl --connect-timeout 10 --max-time 30 -s -o /tmp/site.html -D /tmp/site.hdr \
             -w "%{http_code}" -L \
             -H "User-Agent: Mozilla/5.0 (compatible; Boekhoudbaar-Monitor/1.0; +https://www.boekhoudbaar.nl)" \
             "$URL")
@@ -69,7 +69,7 @@ jobs:
             echo "status=skipped" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          HTTP=$(curl -s -L -o /tmp/health.json -w "%{http_code}" \
+          HTTP=$(curl --connect-timeout 10 --max-time 30 -s -L -o /tmp/health.json -w "%{http_code}" \
             "${LICENCE_EXEC_URL}?actie=health")
           BODY=$(cat /tmp/health.json | head -c 600)
           echo "Status: $HTTP — Body: $BODY"
@@ -90,7 +90,7 @@ jobs:
         id: mollie
         continue-on-error: true
         run: |
-          HTTP=$(curl -s -o /dev/null -w "%{http_code}" \
+          HTTP=$(curl --connect-timeout 10 --max-time 30 -s -o /dev/null -w "%{http_code}" \
             -H "User-Agent: Mozilla/5.0 (compatible; Boekhoudbaar-Monitor/1.0)" \
             "https://api.mollie.com/v2/methods")
           if [ "$HTTP" != "200" ] && [ "$HTTP" != "401" ]; then
@@ -112,7 +112,8 @@ jobs:
           FAIL=0
           for s in "$W" "$L" "$M"; do
             case "$s" in
-              down|unhealthy|body-suspect) FAIL=1 ;;
+              ok|cf-bot-block|skipped) ;;
+              *) FAIL=1 ;;
             esac
           done
           if [ "$FAIL" = "1" ]; then
