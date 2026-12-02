@@ -6,7 +6,7 @@
  *   Uitvoeren als: Ik zelf  |  Toegang: Iedereen (anoniem)
  *
  * Vereiste Script Properties (Projectinstellingen → Script Properties):
- *   LICENTIE_SHEET_ID   — ID van de licentie-spreadsheet (zie setupLicentieSheet())
+ *   LICENTIE_SHEET_ID   — ID van de licentie-spreadsheet (zie setupLicentieSheet_())
  *   MOLLIE_API_KEY      — test_xxx of live_xxx (dashboard.mollie.com)
  *   ADMIN_WACHTWOORD    — wachtwoord voor het beheerpaneel
  *   INSTALLER_URL       — URL van de installatie-webapp (Installer.gs doGet)
@@ -23,7 +23,7 @@
 function doGet(e) {
   // Auto-initialize licence sheet on first request
   if (!PropertiesService.getScriptProperties().getProperty('LICENTIE_SHEET_ID')) {
-    try { setupLicentieSheet(); } catch (err) { Logger.log('Auto-setup fout: ' + err.message); }
+    try { setupLicentieSheet_(); } catch (err) { Logger.log('Auto-setup fout: ' + err.message); }
   }
 
   // Zelfherstellende config — corrigeert historische fouten (prijs in centen,
@@ -158,15 +158,6 @@ function doPost(e) {
 // ─────────────────────────────────────────────
 function healthEndpoint_() {
   const props = PropertiesService.getScriptProperties();
-  const sheetId = props.getProperty('LICENTIE_SHEET_ID');
-  let licenseCount = 0;
-  try {
-    if (sheetId) {
-      const ss = SpreadsheetApp.openById(sheetId);
-      const sheet = ss.getSheetByName('Licenties');
-      licenseCount = sheet ? Math.max(0, sheet.getLastRow() - 1) : 0;
-    }
-  } catch (_) {}
   // Granulair status-niveau zodat externe monitor (UptimeRobot, Cloudflare
   // Worker, Healthchecks.io) op JSON-velden kan alerten i.p.v. HTTP 200/500.
   // - 'crit' = missende kritieke config → product is feitelijk down voor
@@ -180,7 +171,6 @@ function healthEndpoint_() {
     status: status,
     ts: new Date().toISOString(),
     version: '1.0.3',
-    licenses: licenseCount,
     mollie: !!props.getProperty('MOLLIE_API_KEY'),
     templateReady: !!props.getProperty('TEMPLATE_SS_ID'),
     brevo: !!props.getProperty('BREVO_API_KEY'),
@@ -300,7 +290,7 @@ function betaalPagina_(e) {
      iframe doorbreekt naar het top-window. Cruciaal voor Mollie-redirect
      (Mollie heeft X-Frame-Options: DENY → laadt niet in iframe). -->
 <base target="_top">
-<title>${naam} — Aankoop</title>
+<title>${escHtml_(naam)} — Aankoop</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
@@ -373,7 +363,7 @@ function betaalPagina_(e) {
   ::selection{background:rgba(46,196,182,.28);color:#0D1B4E}
 </style></head><body>
 <div class="card">
-  <div class="brand">${naam}</div>
+  <div class="brand">${escHtml_(naam)}</div>
   <h1>Eenmalig — geen abonnement</h1>
   <div class="prijs"><sup>€</sup>${prijs}</div>
   <div class="sub">Licentiesleutel direct per e-mail. Altijd van jou.</div>
@@ -383,7 +373,7 @@ function betaalPagina_(e) {
     <li><span class="v">✓</span>PDF-facturen aanmaken &amp; rechtstreeks mailen</li>
     <li><span class="v">✓</span>BTW-aangifte automatisch berekend per kwartaal</li>
     <li><span class="v">✓</span>Aftrekposten automatisch gesignaleerd</li>
-    <li><span class="v">✓</span>Data blijft op jóuw Google Drive — wij kunnen er niet bij</li>
+    <li><span class="v">✓</span>Administratie in jouw Drive; optionele AI verwerkt bonnen bij Google Gemini</li>
   </ul>
 
   <label class="veld" for="naam">Jouw naam</label>
@@ -399,9 +389,11 @@ function betaalPagina_(e) {
     </label>
     <label>
       <input type="checkbox" id="cb2">
-      <span>Ik begrijp dat ik hiermee mijn herroepingsrecht verlies zodra de levering is gestart.</span>
+      <span>Ik begrijp dat ik hiermee mijn herroepingsrecht verlies zodra ik de digitale inhoud ga downloaden of activeren.</span>
     </label>
   </div>
+
+  <p class="hint">Prijs inclusief btw. Lees de <a href="https://www.boekhoudbaar.nl/voorwaarden/">voorwaarden</a>, <a href="https://www.boekhoudbaar.nl/privacy/">privacyverklaring</a> en <a href="https://www.boekhoudbaar.nl/herroepingsrecht/">informatie over herroeping en terugbetaling</a>.</p>
 
   <input type="hidden" id="ref" value="${escHtml_(refCode)}">
   <button class="btn" id="btn" onclick="betaal()">Bestelling met betalingsverplichting · €${prijs}</button>
@@ -445,7 +437,7 @@ function betaal() {
       else { toonFout(res.fout || 'Betaling aanmaken mislukt.'); btn.disabled=false; btn.textContent=oriBtnTxt; }
     })
     .withFailureHandler(function(e) { toonFout('Fout: '+e.message); btn.disabled=false; btn.textContent=oriBtnTxt; })
-    .maakBetaling(naam, email, (document.getElementById('ref')||{}).value||'');
+    .maakBetaling(naam, email, (document.getElementById('ref')||{}).value||'', {directeLevering: document.getElementById('cb1').checked, verliesHerroepingsrecht: document.getElementById('cb2').checked});
 }
 function toonFout(t){var e=document.getElementById('fout');e.textContent=t;e.style.display='block';}
 </script></body></html>`;
@@ -512,7 +504,11 @@ function _isGeldigeRefCode_(ref, koperEmail) {
 // ─────────────────────────────────────────────
 //  BETAALPAGINA: BETALING AANMAKEN (Mollie)
 // ─────────────────────────────────────────────
-function maakBetaling(klantnaam, klantEmail, refCode) {
+function maakBetaling(klantnaam, klantEmail, refCode, toestemming) {
+  // Check before cache, rate-limit or provider calls: browser checks are bypassable.
+  if (!toestemming || toestemming.directeLevering !== true || toestemming.verliesHerroepingsrecht !== true) {
+    return { fout: 'Bevestig beide toestemmingen voor directe levering.' };
+  }
   // F-RED-331: laatste vangnet — herstel een verlopen test-modus vóór we de
   // prijs lezen, zodat een echte klant nooit voor €0,01 afrekent omdat Sam de
   // teststand vergat uit te zetten (maakBetaling kan via google.script.run
@@ -601,17 +597,15 @@ function maakBetaling(klantnaam, klantEmail, refCode) {
         // Website-bedanktpagina i.p.v. de kale Apps Script-kaart: daar staat
         // de 5-stappen-walkthrough incl. het "Google heeft deze app niet
         // geverifieerd"-scherm waar de meeste activaties op stranden.
-        // Bedankt-pagina kan email + bedrag uit de URL halen — zo toont 'ie
-        // het echte betaalde bedrag (test-modus €0,01 of korting €44) i.p.v.
-        // de hardcoded €49. Mollie's eigen payment-id krijgen we niet in de
-        // redirect (komt pas terug NA deze POST), dus 'bestelnummer' op de
-        // bedankt-pagina vervalt — wordt vervangen door 'in welkomstmail'.
-        redirectUrl: 'https://www.boekhoudbaar.nl/bedankt/?mail=' +
-          encodeURIComponent(klantEmail) + '&bedrag=' + eindprijs,
+        // Keep personal information out of browser history and referrers.
+        redirectUrl: 'https://www.boekhoudbaar.nl/bedankt/',
         webhookUrl:  webAppUrl,
-        metadata:    ref
-          ? { naam: klantnaam, email: klantEmail, ref: ref, refKortingToegepast: refGeldig ? REF_KORTING : 0 }
-          : { naam: klantnaam, email: klantEmail },
+        metadata: {
+          naam: klantnaam, email: klantEmail, ref: refGeldig ? ref : '',
+          refKortingToegepast: refGeldig ? REF_KORTING : 0,
+          toestemming: { directeLevering: true, verliesHerroepingsrecht: true,
+            vastgelegdOp: new Date().toISOString(), versie: '2026-12-02' },
+        },
         method:      ['ideal', 'creditcard', 'bancontact'],
       }),
       muteHttpExceptions: true,
@@ -645,16 +639,13 @@ function maakBetaling(klantnaam, klantEmail, refCode) {
 // ─────────────────────────────────────────────
 function verwerkMollieWebhook_(e) {
   const paymentId = e && e.parameter && e.parameter.id;
-  if (!paymentId) return;
+  if (typeof paymentId !== 'string' || !/^tr_[A-Za-z0-9_]{1,100}$/.test(paymentId)) return;
 
   const props     = PropertiesService.getScriptProperties();
   const mollieKey = props.getProperty('MOLLIE_API_KEY');
   if (!mollieKey) throw new Error('MOLLIE_API_KEY niet ingesteld');
 
-  // Snelle idempotency-check via CacheService (6 uur TTL)
-  const cache    = CacheService.getScriptCache();
-  const cacheKey = 'mollie_paid_' + paymentId;
-  if (cache.get(cacheKey) === 'done') return;
+  // Always retrieve current provider state: a paid ID can later be refunded.
 
   // Exclusieve lock — voorkomt race-condition bij gelijktijdige webhooks
   const lock = LockService.getScriptLock();
@@ -694,7 +685,7 @@ function verwerkMollieWebhook_(e) {
     if (chargedBack > 0 || (refunded > 0 && refunded >= betaaldVal - 0.001)) {
       const reden = chargedBack > 0 ? 'chargeback' : 'refund';
       trekLicentieIn_(paymentId, reden);
-      cache.put(cacheKey, 'done', 21600); // geen verdere retries voor dit id
+      // Revocation errors throw, keeping the event retryable.
       return;
     }
     if (refunded > 0) {
@@ -728,7 +719,7 @@ function verwerkMollieWebhook_(e) {
     const minPrijs = Math.max(0.01, verwachtPrijs - REF_KORTING);
     const amount = betaling.amount || {};
     const betaaldBedrag = parseFloat(amount.value || '0');
-    if (amount.currency !== 'EUR' || betaaldBedrag < minPrijs) {
+    if (amount.currency !== 'EUR' || !isFinite(betaaldBedrag) || !isFinite(minPrijs) || betaaldBedrag < minPrijs) {
       Logger.log('Mollie webhook afgewezen: bedrag €' + betaaldBedrag + ' ' +
         (amount.currency || '?') + ' < minimum €' + minPrijs.toFixed(2) +
         ' EUR voor ' + paymentId);
@@ -752,10 +743,19 @@ function verwerkMollieWebhook_(e) {
 
     // Dubbele check in sheet (CacheService kan verlopen zijn na GAS-restart)
     const sheet = getLicentieSheet_();
+    borgExtraKolommen_(sheet);
     const data  = sheet.getDataRange().getValues();
+    const mailCol = Math.max(14, (data[0] || []).indexOf('Licentiemail status'));
+    const toestemmingCol = Math.max(15, (data[0] || []).indexOf('Checkouttoestemming'));
     for (let i = 1; i < data.length; i++) {
       if (String(data[i][8]) === paymentId) {
-        cache.put(cacheKey, 'done', 21600);
+        // Retry only deliveries created by this version. Never re-mail legacy rows
+        // merely because they predate the delivery marker.
+        if (data[i][mailCol] === 'pending') {
+          const toestemming = data[i][toestemmingCol] ? JSON.parse(data[i][toestemmingCol]) : undefined;
+          stuurLicentiemail_(String(data[i][1]), String(data[i][2]), String(data[i][0]), toestemming);
+          sheet.getRange(i + 1, mailCol + 1).setValue('aangeboden');
+        }
         return; // Al verwerkt
       }
     }
@@ -770,24 +770,20 @@ function verwerkMollieWebhook_(e) {
     const ref     = String(meta.ref   || '').replace(/[^A-Za-z0-9_-]/g, '').substring(0, 32);
     const sleutel = genereerSleutel_();
 
-    // Zorg dat de extra kolommen (Verwijzer, Bouncestatus, Bouncereden) bestaan
-    // voordat we de rij appenden. Idempotent.
-    borgExtraKolommen_(sheet);
+    const rij = [
+      sleutel, _sheetTekst_(naam), _sheetTekst_(email), 'Standaard', 'Actief', '',
+      '', new Date(), paymentId, new Date(), '', ref, '', '',
+    ];
+    rij[mailCol] = 'pending';
+    rij[toestemmingCol] = meta.toestemming ? JSON.stringify(meta.toestemming) : '';
+    const rijNummer = data.length + 1;
+    sheet.appendRow(rij);
 
-    sheet.appendRow([
-      sleutel, naam, email, 'Standaard', 'Actief', '',
-      '', new Date(), paymentId, new Date(),
-      '',           // Onboarded op
-      ref,          // Verwijzer (kolom 12, 0-based 11)
-      '',           // Bouncestatus
-      '',           // Bouncereden
-    ]);
-
-    // Sla op in cache zodat retries direct stoppen
-    cache.put(cacheKey, 'done', 21600);
-
-    // Stuur licentiecode per e-mail
-    if (email) stuurLicentiemail_(naam, email, sleutel);
+    // Durable pending state survives cache eviction, provider failure and restart.
+    // A provider acceptance is not evidence of inbox delivery; bounce stays separate.
+    if (!email) throw new Error('Licentiemail mist ontvanger voor ' + paymentId);
+    stuurLicentiemail_(naam, email, sleutel, meta.toestemming);
+    sheet.getRange(rijNummer, mailCol + 1).setValue('aangeboden');
 
     // Defense-in-depth: log alleen eerste 8 tekens van sleutel zodat
     // een gelekte log niet direct de volledige code onthult.
@@ -853,6 +849,13 @@ function aanvraagOtpEndpoint_(e) {
 //  OTP — STAP 2: ACTIVEREN MET CODE
 // ─────────────────────────────────────────────
 function activeerOtpEndpoint_(e) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return jsonResp_({ ok: false, fout: 'Even druk. Probeer opnieuw.' });
+  try { return activeerOtpEndpoint_ZonderLock_(e); }
+  finally { lock.releaseLock(); }
+}
+
+function activeerOtpEndpoint_ZonderLock_(e) {
   const email = String((e.parameter.email || '')).trim().toLowerCase();
   const otp   = String((e.parameter.otp   || '')).trim();
   const ssId  = String((e.parameter.ssId  || '')).trim();
@@ -1257,6 +1260,14 @@ function telemetryEndpoint_(e) {
   const versie  = String((e.parameter.versie  || '')).slice(0, 20);
 
   if (!sleutel || !code) return jsonResp_({ ok: false, fout: 'sleutel + code verplicht' });
+  let licSheet;
+  try {
+    licSheet = getLicentieSheet_();
+    const bekend = licSheet.getDataRange().getValues().slice(1).some(function(rij) {
+      return String(rij[0] || '').toUpperCase() === sleutel;
+    });
+    if (!bekend) return jsonResp_({ ok: false, fout: 'Ongeldige licentie.' });
+  } catch (_) { return jsonResp_({ ok: false, fout: 'Opslag tijdelijk niet beschikbaar.' }); }
 
   // Privacy: hash sleutel voor opslag — wij hoeven niet te weten wélke klant,
   // alleen of meerdere klanten dezelfde fout hebben.
@@ -1274,20 +1285,22 @@ function telemetryEndpoint_(e) {
   cache.put(rateKey, '1', 3600);
 
   try {
-    const ss = SpreadsheetApp.openById(getLicentieSheet_().getParent().getId());
+    const ss = SpreadsheetApp.openById(licSheet.getParent().getId());
     let tel = ss.getSheetByName('Telemetry');
     if (!tel) {
       tel = ss.insertSheet('Telemetry');
       tel.appendRow(['Datum', 'Klant-hash', 'Code', 'Bericht', 'Versie']);
       tel.getRange(1, 1, 1, 5).setFontWeight('bold').setBackground('#0D1B4E').setFontColor('#fff');
     }
-    tel.appendRow([new Date(), hash, code, bericht, versie]);
+    tel.appendRow([new Date(), hash, _sheetTekst_(code), _sheetTekst_(bericht), _sheetTekst_(versie)]);
 
     // Trim — houd max 5000 rijen om sheet-quotum niet te halen.
     const last = tel.getLastRow();
     if (last > 5001) tel.deleteRows(2, last - 5001);
   } catch (err) {
     Logger.log('telemetry write failed: ' + err.message);
+    cache.remove(rateKey);
+    return jsonResp_({ ok: false, fout: 'Foutmelding kon niet worden opgeslagen.' });
   }
   return jsonResp_({ ok: true });
 }
@@ -1878,7 +1891,11 @@ function _templateIsDeelbaar_(tplId) {
   }
 }
 
-function stuurLicentiemail_(naam, email, sleutel) {
+function stuurLicentiemail_(naam, email, sleutel, toestemming) {
+  const bevestigd = toestemming && toestemming.directeLevering === true && toestemming.verliesHerroepingsrecht === true;
+  const bevestiging = bevestigd
+    ? 'Je hebt uitdrukkelijk ingestemd met directe levering vóór het einde van de bedenktijd en erkend dat je herroepingsrecht vervalt zodra je de digitale inhoud gaat downloaden of activeren. Vastgelegd op ' + String(toestemming.vastgelegdOp || '') + ' (versie ' + String(toestemming.versie || '') + ').'
+    : 'Je wettelijke rechten blijven gelden. Een eerdere toestemming voor directe levering wordt met deze mail niet alsnog aangenomen.';
   const props       = PropertiesService.getScriptProperties();
   const productnm   = props.getProperty('PRODUCT_NAAM')    || 'Boekhoudbaar';
   const templateId  = props.getProperty('TEMPLATE_SS_ID')  || '';
@@ -1911,7 +1928,7 @@ function stuurLicentiemail_(naam, email, sleutel) {
                   '<p>Er is <strong>bewust GEEN mail naar de klant gestuurd</strong> (geen valse belofte). Herstel:</p>' +
                   '<ol><li>Vul <code>TEMPLATE_SS_ID</code> in Script Properties</li>' +
                   '<li>De Mollie-webhook retryt automatisch — óf run ' +
-                  '<code>herstuurLicentiemailHandmatig("' + escHtml_(sleutel) + '")</code></li></ol>' +
+                  '<code>herstuurLicentiemailHandmatig_("' + escHtml_(sleutel) + '")</code></li></ol>' +
                   '<p>Licentiesleutel: <code>' + escHtml_(sleutel) + '</code><br>' +
                   'Klant-email: <a href="mailto:' + escHtml_(email) + '">' + escHtml_(email) + '</a></p>',
       });
@@ -1939,7 +1956,7 @@ function stuurLicentiemail_(naam, email, sleutel) {
                   '<ol><li>Open de Master Engine in Drive</li>' +
                   '<li>Delen → Algemene toegang → <strong>"Iedereen met de link"</strong> → rol <strong>Kijker</strong></li>' +
                   '<li>De Mollie-webhook retryt automatisch — óf run ' +
-                  '<code>herstuurLicentiemailHandmatig("' + escHtml_(sleutel) + '")</code></li></ol>' +
+                  '<code>herstuurLicentiemailHandmatig_("' + escHtml_(sleutel) + '")</code></li></ol>' +
                   '<p>Licentiesleutel: <code>' + escHtml_(sleutel) + '</code></p>',
       });
     } catch (_) {}
@@ -2003,9 +2020,11 @@ function stuurLicentiemail_(naam, email, sleutel) {
     <p style="color:#B8C2D1;margin:6px 0 0;font-size:14px">Bestelling bevestigd — je boekhouding staat klaar</p>
   </div>
   <div style="background:#fff;padding:28px 24px;border:1px solid #e2e8f0;border-top:none;border-radius:0 0 10px 10px">
-    <p style="font-size:16px">Hoi ${naam},</p>
+    <p style="font-size:16px">Hoi ${escHtml_(naam)},</p>
     <p>Bedankt voor je aankoop. Hieronder de stappen om aan de slag te gaan.</p>
     ${stappenHtml}
+    <p style="font-size:13px;color:#475569">${escHtml_(bevestiging)}</p>
+    <p><a href="https://www.boekhoudbaar.nl/voorwaarden/">Voorwaarden</a> · <a href="https://www.boekhoudbaar.nl/herroepingsrecht/">Herroeping en terugbetaling</a></p>
     <hr style="border:none;border-top:1px solid #e2e8f0;margin:24px 0">
     <p style="font-size:13px;color:#94a3b8;line-height:1.6">
       Vragen of feedback? <a href="mailto:${vanEmail}" style="color:#0D1B4E">${vanEmail}</a><br>
@@ -2024,6 +2043,7 @@ function stuurLicentiemail_(naam, email, sleutel) {
   const textBody =
     'Hoi ' + naam + ',\n\n' +
     'Bedankt voor je aankoop. Hieronder de stappen om aan de slag te gaan.\n\n' +
+    bevestiging + '\nVoorwaarden: https://www.boekhoudbaar.nl/voorwaarden/\nHerroeping: https://www.boekhoudbaar.nl/herroepingsrecht/\n\n' +
     (kopieerLink ? 'OPEN JE BOEKHOUDING\n' + kopieerLink + '\n\n' +
       'Google vraagt straks toestemming voor jouw eigen Drive en om mail namens jou\n' +
       'te sturen. Je ziet mogelijk "Deze app is niet geverifieerd" — klik dan op\n' +
@@ -2101,7 +2121,7 @@ function markeerTemplateOntbreekt_(sleutel) {
 /**
  * Handmatig opnieuw de activatiemail versturen. Gebruiken wanneer de eerste
  * mail faalde (bv. TEMPLATE_SS_ID stond toen nog niet ingesteld).
- * Run in de editor: herstuurLicentiemailHandmatig("BKHE-XXXX-XXXX-XXXX")
+ * Run in de editor: herstuurLicentiemailHandmatig_("BKHE-XXXX-XXXX-XXXX")
  */
 /**
  * CYCLE-13 — Klant-zelf-service: licentie-mail opnieuw versturen op basis
@@ -2169,7 +2189,7 @@ function herstuurLicentieEndpoint_(e) {
   return jsonResp_(genericeRespons);
 }
 
-function herstuurLicentiemailHandmatig(sleutel) {
+function herstuurLicentiemailHandmatig_(sleutel) {
   sleutel = String(sleutel || '').trim().toUpperCase();
   if (!sleutel) throw new Error('Geef een licentiesleutel op.');
   const sheet = getLicentieSheet_();
@@ -2289,6 +2309,12 @@ function escHtml_(s) {
  * de primaire veiligheid; deze guard zorgt dat vervuilde data niet
  * eens in de CRM komt.
  */
+// A leading apostrophe stores untrusted text without evaluating a Sheets formula.
+function _sheetTekst_(value) {
+  const text = String(value || '');
+  return /^\s*[=+@-]/.test(text) ? "'" + text : text;
+}
+
 function saneerNaam_(s) {
   return String(s || '')
     .replace(/[<>"'&]/g, '')
@@ -2316,7 +2342,7 @@ function jsonResp_(data) {
  * Idempotent: bestaande sheet wordt geüpgraded; ontbrekende tabs/format wordt
  * toegevoegd; bestaande data blijft staan.
  */
-function setupLicentieSheet() {
+function setupLicentieSheet_() {
   const props = PropertiesService.getScriptProperties();
   const opsMap = _zorgVoorOperationsMap_();
 
@@ -2624,7 +2650,7 @@ function maakTestLicentieVoor_(email, naam) {
  * Vraagt om een e-mailadres en maakt daar een gratis, OTP-activeerbare licentie
  * voor — zodat je je eigen verse kopie kunt testen zonder te betalen.
  */
-function genereerHandmatigeLicentie() {
+function genereerHandmatigeLicentie_() {
   const ui = SpreadsheetApp.getUi();
   const resp = ui.prompt('Gratis test-licentie aanmaken',
     'E-mailadres waarmee je gaat activeren (dit adres krijgt straks de 6-cijferige code):',
@@ -2829,7 +2855,7 @@ function roteerEndpoint_(e) {
         const nieuweSleutel = genereerSleutel_();
         const naam = naamCol >= 0 ? String(data[i][naamCol] || 'Klant') : 'Klant';
         // Markeer oud als ingetrokken + voeg nieuwe rij toe met dezelfde kolom-volgorde
-        // als setupLicentieSheet (Sleutel, Naam, Email, Versie, Status, Vervaldatum,
+        // als setupLicentieSheet_ (Sleutel, Naam, Email, Versie, Status, Vervaldatum,
         // Installatie-ID, Aangemaakt op, Mollie betaling ID, Laatste validatie, Onboarded op).
         sheet.getRange(i + 1, statusCol + 1).setValue('Ingetrokken — rotatie');
         // CYCLE-31: zelfde cleanup als revoke — oude drip-state weg.
@@ -2907,6 +2933,13 @@ function _verwijderDripKeys_(sleutel) {
  * verwijderen — wij hebben geen toegang.
  */
 function verwijderEndpoint_(e) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return jsonResp_({ ok: false, fout: 'Even druk. Probeer opnieuw.' });
+  try { return verwijderEndpoint_ZonderLock_(e); }
+  finally { lock.releaseLock(); }
+}
+
+function verwijderEndpoint_ZonderLock_(e) {
   const email   = String((e.parameter.email   || '')).trim().toLowerCase();
   const otp     = String((e.parameter.otp     || '')).trim();
   const sleutel = String((e.parameter.sleutel || '')).trim().toUpperCase();
@@ -3012,7 +3045,7 @@ function verwijderEndpoint_(e) {
  * Cycle 79: aangeroepen vanuit de webhook bij refund of chargeback. Looked
  * up op kolom 9 (PaymentId, 0-based 8). Idempotent: een rij die al
  * 'Ingetrokken — ...' heeft wordt niet opnieuw bijgewerkt. Logt audit-event
- * + Logger.log; gooit nooit (audit-log mag nooit de webhook breken).
+ * + Logger.log; opslagfouten worden doorgegeven zodat de webhook opnieuw kan proberen.
  *
  * @param {string} paymentId Mollie tr_-id
  * @param {string} reden     'refund' | 'chargeback'
@@ -3047,7 +3080,7 @@ function trekLicentieIn_(paymentId, reden) {
     return false;
   } catch (err) {
     Logger.log('trekLicentieIn_ FOUT (' + reden + ' ' + paymentId + '): ' + err.message);
-    return false;
+    throw err;
   }
 }
 
@@ -3209,7 +3242,7 @@ function verstuurDripsDagelijks_() {
       return;
     }
 
-    // Kolom-indices op basis van setupLicentieSheet (0-based):
+    // Kolom-indices op basis van setupLicentieSheet_ (0-based):
     // [0]=Sleutel [1]=Naam [2]=Email [3]=Versie [4]=Status [5]=Vervaldatum
     // [6]=Installatie-ID [7]=Aangemaakt op [8]=Mollie betaling ID
     for (let i = 1; i < data.length; i++) {
@@ -3235,7 +3268,10 @@ function verstuurDripsDagelijks_() {
       if (!aanmaakDatum || !(aanmaakDatum instanceof Date)) continue;
 
       const dagenSinds = Math.floor((nu - aanmaakDatum.getTime()) / 86400000);
-      if (dagenSinds < 3) continue;  // eerste drip is dag 3
+      const eindDag = DRIP_SCHEDULE.reduce(function(m, d) { return Math.max(m, d.dag); }, 0) + 14;
+      if (dagenSinds < 3 || dagenSinds > eindDag) continue;
+      const bounceCol = (data[0] || []).indexOf('Bouncestatus');
+      if (bounceCol >= 0 && String(data[i][bounceCol] || '').toLowerCase() === 'hard') continue;
 
       DRIP_SCHEDULE.forEach(function(drip) {
         if (dagenSinds < drip.dag) return;
@@ -3546,9 +3582,9 @@ function installeerDripTrigger_() {
 function borgExtraKolommen_(sheet) {
   if (!sheet) sheet = getLicentieSheet_();
   const lastCol = sheet.getLastColumn();
-  if (lastCol === 0) return; // leeg blad — setupLicentieSheet zet headers
+  if (lastCol === 0) return; // leeg blad — setupLicentieSheet_ zet headers
   const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
-  const verwacht = ['Verwijzer', 'Bouncestatus', 'Bouncereden'];
+  const verwacht = ['Verwijzer', 'Bouncestatus', 'Bouncereden', 'Licentiemail status', 'Checkouttoestemming'];
   let teVoegen = verwacht.filter(function(h) { return headers.indexOf(h) === -1; });
   if (!teVoegen.length) return;
   const start = lastCol + 1;
@@ -3671,7 +3707,6 @@ function verwerkBrevoBounce_(e) {
     borgExtraKolommen_(sheet);
     const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
     const emailCol  = headers.indexOf('Email');
-    const statusCol = headers.indexOf('Status');
     const bsCol     = headers.indexOf('Bouncestatus');
     const brCol     = headers.indexOf('Bouncereden');
     if (emailCol === -1 || bsCol === -1 || brCol === -1) {
@@ -3685,16 +3720,7 @@ function verwerkBrevoBounce_(e) {
         const rij = i + 2; // header-rij = 1
         sheet.getRange(rij, bsCol + 1).setValue(bounceStatus);
         sheet.getRange(rij, brCol + 1).setValue(reden + ' · ' + new Date().toISOString().substring(0, 10));
-        // Bij hard-bounce: stop alle drips door Status op 'Bounce' te zetten.
-        // CYCLE-32: startsWith('actief') ipv strict equality. Klanten met
-        // varianten 'Actief (handmatig)' / 'Actief — trial' werden eerder
-        // overgeslagen → drips bleven naar bounce-adres gestuurd worden →
-        // Brevo-quota verspild + sender reputation hit. Nu consistent met
-        // cycles 13/15/29/30.
-        if (bounceStatus === 'hard' && statusCol !== -1 &&
-            String(data[i][statusCol] || '').toLowerCase().startsWith('actief')) {
-          sheet.getRange(rij, statusCol + 1).setValue('Bounce');
-        }
+        // Delivery status never changes a paid licence's entitlement.
         geraakt++;
       }
     }
@@ -3723,7 +3749,7 @@ function verwerkBrevoBounce_(e) {
  *        WEB_APP_EXEC_URL = https://script.google.com/macros/s/<ID>/exec
  *   3. Run deze functie → kopieer de URL uit Logs → plak in Brevo dashboard
  */
-function setupBrevoWebhookToken() {
+function setupBrevoWebhookToken_() {
   const props = PropertiesService.getScriptProperties();
   let token = props.getProperty('BREVO_WEBHOOK_TOKEN');
   if (!token) {
@@ -3952,7 +3978,7 @@ function verzamelStatusmailStats_() {
     };
   }
 
-  // Kolommen volgens setupLicentieSheet:
+  // Kolommen volgens setupLicentieSheet_:
   //   1 Sleutel, 2 Naam, 3 Email, 4 Versie, 5 Status, 6 Vervaldatum,
   //   7 Installatie-ID, 8 Aangemaakt op, 9 Mollie betaling ID,
   //   10 Laatste validatie, 11 Onboarded op

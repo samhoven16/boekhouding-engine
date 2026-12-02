@@ -97,17 +97,19 @@ describe('M2 — marketing-afmelding mag de betaalde licentie niet breken', () =
     expect(heeftDripUit(store)).toBe(false);   // geen onbegrensde key-groei via geflood webhook
   });
 
-  test('echte hard_bounce blijft Status op Bounce zetten (géén regressie)', () => {
+  test('hard_bounce registreert bezorgfout zonder betaalde toegang in te trekken', () => {
     const { ctx, store, grid } = maakCtx([{ email: 'dood@x.nl', status: 'Actief' }]);
     ctx.verwerkBrevoBounce_(webhook('hard_bounce', 'dood@x.nl'));
-    expect(statusVan(grid, 'dood@x.nl')).toBe('Bounce');
+    expect(statusVan(grid, 'dood@x.nl')).toBe('Actief');
+    expect(grid[1][grid[0].indexOf('Bouncestatus')]).toBe('hard');
     expect(heeftDripUit(store)).toBe(false);   // bezorgfout ≠ afmelding
   });
 
-  test('invalid_email blijft óók een echte bounce (defensie)', () => {
+  test('invalid_email laat betaald gebruiksrecht intact', () => {
     const { ctx, grid } = maakCtx([{ email: 'tikfout@x.nl', status: 'Actief' }]);
     ctx.verwerkBrevoBounce_(webhook('invalid_email', 'tikfout@x.nl'));
-    expect(statusVan(grid, 'tikfout@x.nl')).toBe('Bounce');
+    expect(statusVan(grid, 'tikfout@x.nl')).toBe('Actief');
+    expect(grid[1][grid[0].indexOf('Bouncestatus')]).toBe('hard');
   });
 
   test("BORGING: 'unsubscribed'/'spam' staan niet meer in de hardBounceEvents-array", () => {

@@ -84,7 +84,7 @@
   <p class="meta">Versie 1.1 — juni 2026 · Boekhoudbaar, <a href="mailto:support@boekhoudbaar.nl">support@boekhoudbaar.nl</a></p>
 
   <div class="highlight">
-    <strong>Kort samengevat:</strong> We slaan alleen je naam en e-mailadres op (voor de licentie). Je boekhouding staat uitsluitend in jóuw Google Drive — wij kunnen er nooit bij.
+    <strong>Kort samengevat:</strong> We verwerken naam, e-mail, betaalreferentie, toestemming en technische licentiegegevens. Je administratie staat in jouw Drive. Optionele koppelingen, zoals Gemini voor bonherkenning, verwerken de gegevens die je daarmee verstuurt (zie §5).
   </div>
 
   <h2>1. Wie is verantwoordelijk?</h2>
@@ -95,11 +95,12 @@
   <h3>Bij aankoop</h3>
   <ul>
     <li><strong>Naam en e-mailadres</strong> — voor het aanmaken en versturen van je licentiesleutel</li>
-    <li><strong>Betaalgegevens</strong> — worden uitsluitend verwerkt door Mollie B.V. (zie §5). Wij zien alleen de betalingsstatus (betaald/niet betaald) en een anoniem transactie-ID.</li>
+    <li><strong>Toestemmingsbewijs</strong> — je keuzes voor directe levering en verlies van herroepingsrecht, tijdstip en tekstversie bij je Mollie-order. Bij de gratis sheet vragen we apart toestemming voor tips.</li>
+    <li><strong>Betaalgegevens</strong> — je betaalmiddel wordt verwerkt door Mollie B.V. Onze checkout op Google Apps Script verwerkt naam, e-mail, bedrag, betaalreferentie, betaalstatus en je toestemming voor directe levering. De betaalreferentie is aan je order gekoppeld en is dus een persoonsgegeven.</li>
   </ul>
 
   <h3>Bij gebruik van de software</h3>
-  <p>De software draait volledig in jouw eigen Google Spreadsheet op jouw Google Drive. Wij hebben <strong>geen toegang</strong> tot jouw boekhouddata. Die data valt uitsluitend onder het privacybeleid van Google LLC.</p>
+  <p>De software draait volledig in jouw eigen Google Spreadsheet op jouw Google Drive. Wij hebben <strong>geen toegang</strong> tot jouw boekhouddata. Bij optionele koppelingen worden geselecteerde gegevens ook door de betreffende dienst verwerkt; bij AI-bonherkenning bijvoorbeeld de bon bij Google Gemini.</p>
 
   <h3>Welke Google-toegang (OAuth-scopes) gebruikt de software?</h3>
   <p>Als je Boekhoudbaar voor het eerst opent, vraagt Google je toestemming voor de onderstaande toegangsrechten. Die toegang krijgt <strong>jouw eigen kopie</strong> van de software binnen jouw Google-account — niet wij. We hanteren het principe van minimale toegang: de software vraagt alleen wat strikt nodig is om je boekhouding te laten werken.</p>
@@ -196,6 +197,7 @@
   <p><strong>Doorgifte buiten de EU:</strong> Voor Google LLC en Cloudflare Inc. (VS) baseren wij doorgifte op het EU-US Data Privacy Framework (DPF). Voor Google Gemini baseren wij ons op de Standard Contractual Clauses (SCCs) van de Europese Commissie.</p>
 
   <h2 id="cookies">6. Cookies en analytics</h2>
+  <p>Op het inschrijfformulier gebruiken we Cloudflare Turnstile om misbruik te beperken. Cloudflare verwerkt daarbij technische browser- en verbindingsgegevens voor verificatie. Zie <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflares privacyverklaring</a>.</p>
   <p>We gebruiken zo min mogelijk cookies en geen advertentie-tracking. Bij het eerste bezoek vraagt een banner om je voorkeur — zonder die keuze worden er geen marketing-cookies geplaatst.</p>
   <ul>
     <li><strong>Consent-cookie <code>bhb_consent</code> (functioneel):</strong> slaat je keuze (alleen functioneel / alles toestaan) op. Bevat JSON met versie, marketing-flag en timestamp. Verloopt na 12 maanden. Functioneel cookie, geen voorafgaande toestemming vereist onder AVG art. 6 lid 1 sub b/f.</li>
@@ -244,7 +246,7 @@
       <tr><td style="padding:10px;border:1px solid #E5EAF2">Boekhouding-data (sheet in jouw Drive)</td><td style="padding:10px;border:1px solid #E5EAF2">Door jou bepaald</td><td style="padding:10px;border:1px solid #E5EAF2">Wij hebben geen toegang — Google Drive permissions</td></tr>
       <tr><td style="padding:10px;border:1px solid #E5EAF2">Affiliate-code (cookie + opslag bij aankoop)</td><td style="padding:10px;border:1px solid #E5EAF2">90 dagen (cookie), 7 jaar (aankoop-record)</td><td style="padding:10px;border:1px solid #E5EAF2">Alleen na consent — gerechtvaardigd belang partner-uitbetaling</td></tr>
       <tr><td style="padding:10px;border:1px solid #E5EAF2">E-mail bounce-events (Brevo webhook)</td><td style="padding:10px;border:1px solid #E5EAF2">Tot heractivatie van adres</td><td style="padding:10px;border:1px solid #E5EAF2">Gerechtvaardigd belang — voorkomen herhaaldelijke onbestelbare mails</td></tr>
-      <tr><td style="padding:10px;border:1px solid #E5EAF2">Telemetry van crashes en foutmeldingen (gepseudonimiseerd: SHA-256-hash van licentiesleutel + foutbericht + versienr — géén klant-data, géén sheet-inhoud)</td><td style="padding:10px;border:1px solid #E5EAF2">12 maanden</td><td style="padding:10px;border:1px solid #E5EAF2">Gerechtvaardigd belang — opsporen + fixen van bugs. Geen ruwe PII, geen sheet-data. Opt-out: mail naar support@boekhoudbaar.nl met je sleutel-hash voor verwijdering.</td></tr>
+      <tr><td style="padding:10px;border:1px solid #E5EAF2">Telemetry van crashes en foutmeldingen (gepseudonimiseerd: SHA-256-hash van licentiesleutel, technisch foutbericht en versienummer; foutdetails kunnen persoonsgegevens bevatten)</td><td style="padding:10px;border:1px solid #E5EAF2">12 maanden</td><td style="padding:10px;border:1px solid #E5EAF2">Gerechtvaardigd belang — opsporen + fixen van bugs. Stuur geen administratie-inhoud mee in foutmeldingen. Opt-out: mail naar support@boekhoudbaar.nl met je sleutel-hash voor verwijdering.</td></tr>
       <tr><td style="padding:10px;border:1px solid #E5EAF2">Installatie-bindings (per klant: welke Sheet-IDs ooit gekoppeld zijn aan deze licentie, om delen-misbruik te detecteren)</td><td style="padding:10px;border:1px solid #E5EAF2">Levensduur licentie + 7 jaar</td><td style="padding:10px;border:1px solid #E5EAF2">Anti-fraud + fiscale bewaarplicht (verkooprecord). Bevat: SHA-256 Sheet-ID, timestamp eerste activatie. Geen sheet-inhoud, geen Drive-toegang.</td></tr>
     </tbody>
   </table>

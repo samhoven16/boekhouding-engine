@@ -974,189 +974,189 @@
   "saniteerGetal_": [
     {
       "file": "BoekingEngine.gs",
-      "line": 97,
+      "line": 100,
       "kind": "function"
     }
   ],
   "valideerBoeking": [
     {
       "file": "BoekingEngine.gs",
-      "line": 107,
+      "line": 110,
       "kind": "function"
     }
   ],
   "berekenBtw": [
     {
       "file": "BoekingEngine.gs",
-      "line": 122,
+      "line": 125,
       "kind": "function"
     }
   ],
   "getBoekingContext": [
     {
       "file": "BoekingEngine.gs",
-      "line": 158,
+      "line": 164,
       "kind": "function"
     }
   ],
   "_eisFactuurBedrijfsgegevens_": [
     {
       "file": "BoekingEngine.gs",
-      "line": 243,
+      "line": 249,
       "kind": "function"
     }
   ],
   "verwerkNieuweBoeking": [
     {
       "file": "BoekingEngine.gs",
-      "line": 281,
+      "line": 287,
       "kind": "function"
     }
   ],
   "_verwerkFactuur_": [
     {
       "file": "BoekingEngine.gs",
-      "line": 315,
+      "line": 321,
       "kind": "function"
     }
   ],
   "_verwerkKosten_": [
     {
       "file": "BoekingEngine.gs",
-      "line": 405,
+      "line": 411,
       "kind": "function"
     }
   ],
   "_verwerkDeclaratie_": [
     {
       "file": "BoekingEngine.gs",
-      "line": 440,
+      "line": 450,
       "kind": "function"
     }
   ],
   "_slaBonoOp_": [
     {
       "file": "BoekingEngine.gs",
-      "line": 475,
+      "line": 509,
       "kind": "function"
     }
   ],
   "logAiAanroep_": [
     {
       "file": "BoekingEngine.gs",
-      "line": 501,
+      "line": 532,
       "kind": "function"
     }
   ],
   "_GEMINI_MODEL_DEFAULT": [
     {
       "file": "BoekingEngine.gs",
-      "line": 529,
+      "line": 560,
       "kind": "const"
     }
   ],
   "_geminiModel_": [
     {
       "file": "BoekingEngine.gs",
-      "line": 538,
+      "line": 569,
       "kind": "function"
     }
   ],
   "zetGeminiApiKey": [
     {
       "file": "BoekingEngine.gs",
-      "line": 553,
+      "line": 596,
       "kind": "function"
     }
   ],
   "scanDocumentMetAI": [
     {
       "file": "BoekingEngine.gs",
-      "line": 580,
+      "line": 650,
       "kind": "function"
     }
   ],
   "_valideerEnSaneerAiOutput_": [
     {
       "file": "BoekingEngine.gs",
-      "line": 683,
+      "line": 760,
       "kind": "function"
     }
   ],
   "_valideerDatumString_": [
     {
       "file": "BoekingEngine.gs",
-      "line": 745,
+      "line": 822,
       "kind": "function"
     }
   ],
   "parseSpraakinvoer": [
     {
       "file": "BoekingEngine.gs",
-      "line": 764,
+      "line": 841,
       "kind": "function"
     }
   ],
   "schrijfAuditLog_": [
     {
       "file": "BoekingEngine.gs",
-      "line": 806,
+      "line": 883,
       "kind": "function"
     }
   ],
   "auditLog_": [
     {
       "file": "BoekingEngine.gs",
-      "line": 888,
+      "line": 996,
       "kind": "function"
     }
   ],
   "slaBusinessTypeOp": [
     {
       "file": "BoekingEngine.gs",
-      "line": 891,
+      "line": 999,
       "kind": "function"
     }
   ],
   "verifieerAuditChain_": [
     {
       "file": "BoekingEngine.gs",
-      "line": 910,
+      "line": 1018,
       "kind": "function"
     }
   ],
   "verifieerAuditAnchorSheet_": [
     {
       "file": "BoekingEngine.gs",
-      "line": 969,
+      "line": 1082,
       "kind": "function"
     }
   ],
   "toonAuditKetenVerificatie": [
     {
       "file": "BoekingEngine.gs",
-      "line": 1001,
+      "line": 1114,
       "kind": "function"
     }
   ],
   "schrijfDagelijksAuditAnchor_": [
     {
       "file": "BoekingEngine.gs",
-      "line": 1053,
+      "line": 1166,
       "kind": "function"
     }
   ],
   "_verstuurAuditAnchorMail_": [
     {
       "file": "BoekingEngine.gs",
-      "line": 1106,
+      "line": 1219,
       "kind": "function"
     }
   ],
   "getBusinessType": [
     {
       "file": "BoekingEngine.gs",
-      "line": 1150,
+      "line": 1263,
       "kind": "function"
     }
   ],
@@ -6096,6 +6096,34 @@
       "file": "XafExport.gs",
       "line": 446,
       "kind": "function"
+    }
+  ],
+  "valideerBonUpload_": [
+    {
+      "file": "BoekingEngine.gs",
+      "line": 489,
+      "kind": "function"
+    }
+  ],
+  "_geminiFoutNl_": [
+    {
+      "file": "BoekingEngine.gs",
+      "line": 631,
+      "kind": "function"
+    }
+  ],
+  "_isAuditSignificant_": [
+    {
+      "file": "BoekingEngine.gs",
+      "line": 990,
+      "kind": "function"
+    }
+  ],
+  "ANCHOR_KOL": [
+    {
+      "file": "BoekingEngine.gs",
+      "line": 1073,
+      "kind": "const"
     }
   ]
 }

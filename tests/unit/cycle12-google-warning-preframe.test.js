@@ -27,9 +27,10 @@ describe('CYCLE 12: Google-warning pre-framing op homepage', () => {
     expect(html).toMatch(/OAuth-app-verifica|Google.{0,40}verifica/i);
   });
 
-  test('Concrete instructie aanwezig: "Geavanceerd" → "Ga naar Boekhoudbaar"', () => {
-    expect(html).toMatch(/Geavanceerd/);
-    expect(html).toMatch(/Ga naar Boekhoudbaar/);
+  test('Uitleg vraagt de bezoeker om machtigingen te beoordelen', () => {
+    expect(html).toMatch(/machtigingen/);
+    expect(html).toMatch(/Ga alleen verder als je de app/);
+    expect(html).not.toMatch(/waarschuwing zegt niets over veiligheid/);
   });
 
   test('Source-available GitHub-link genoemd voor extra trust', () => {
@@ -49,7 +50,7 @@ describe('CYCLE 12: Google-warning pre-framing op homepage', () => {
     const jsonEnd = html.indexOf('}\n    }\n  ]\n}', jsonStart);
     const jsonBlok = html.slice(jsonStart, jsonEnd > 0 ? jsonEnd : jsonStart + 5000);
     expect(jsonBlok).toMatch(/niet-geverifieerde app/i);
-    expect(jsonBlok).toMatch(/Geavanceerd/);
+    expect(jsonBlok).toMatch(/machtigingen/);
   });
 
   test('Mailto-link voor klanten met twijfels', () => {

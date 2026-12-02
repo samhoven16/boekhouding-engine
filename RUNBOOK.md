@@ -31,7 +31,7 @@ Toegang: Apps Script editor van de license-server-sheet (alleen Sam's Google-acc
 | `MOLLIE_API_KEY` | mollie.com → API keys → Live key | Nieuwe key → bestaande betalingen blijven werken |
 | `BREVO_API_KEY` | brevo.com → Settings → SMTP & API | OTP-mails switchen direct |
 | `TEMPLATE_SS_ID` | Drive ID van master-template | Wijzigen breekt activatie-mail voor NIEUWE klanten |
-| `ADMIN_WACHTWOORD` | Eigen keuze | Vergeten = `setupLicentieSheet()` opnieuw runnen |
+| `ADMIN_WACHTWOORD` | Eigen keuze | Vergeten = `setupLicentieSheet_()` opnieuw runnen |
 | `ADMIN_NOODSLEUTEL` | Random ≥24 chars | Bypass bij admin-rate-limit; rotate na elk gebruik |
 | `OWNER_STATUS_EMAIL` | Sam's gmail | Daily statusmail-bestemming |
 

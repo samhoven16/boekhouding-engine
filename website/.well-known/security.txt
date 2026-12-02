@@ -3,11 +3,10 @@
 # Specificatie: https://www.rfc-editor.org/rfc/rfc9116
 
 Contact: mailto:support@boekhoudbaar.nl
-Contact: mailto:support@boekhoudbaar.nl
 Expires: 2027-05-18T00:00:00.000Z
 Preferred-Languages: nl, en
 Canonical: https://www.boekhoudbaar.nl/.well-known/security.txt
-Policy: https://www.boekhoudbaar.nl/privacy
+Policy: https://github.com/samhoven16/boekhouding-engine/security/policy
 
 # Bedankt voor responsible disclosure.
 # Reageren we niet binnen 5 werkdagen? Mail dan support@boekhoudbaar.nl met "URGENT" in de onderwerpregel.

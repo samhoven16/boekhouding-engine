@@ -271,3 +271,13 @@ zelfstandigenaftrek en startersaftrek. Vereist per-rij datum + activiteit
 Constants: `UREN_KOL` in `Urenregistratie.gs`. Sheet wordt aangemaakt via
 `setupUrenregistratieSheet_` (Setup.gs:112+) of via menu-actie
 `openUrenregistratie` (Menu.gs:144).
+
+## Licentieserver: leverstatus en toestemming (2 december 2026)
+
+`licence-server/Code.gs:borgExtraKolommen_` voegt twee headers toe zonder bestaande velden te verplaatsen. De webhook zoekt de kolommen op naam; bij het standaard 14-kolommenschema zijn dit kolom 15 `Licentiemail status` en kolom 16 `Checkouttoestemming`.
+
+- Nieuwe betaalde order: één rij, leverstatus `pending`, toestemmingsbewijs als JSON uit door Mollie bevestigde metadata.
+- Na geslaagde mailaanroep: `aangeboden`; dit is geen bewijs van inboxaflevering.
+- Retry van `pending`: dezelfde sleutel opnieuw aanbieden; geen tweede licentie.
+- Historische rijen zonder marker: geen automatische herverzending. Oude ongeleverde orders vragen afzonderlijke reconciliatie.
+- Crash na mailaanbod maar vóór opslaan van de status kan een dubbele mail veroorzaken. Licentie-uitgifte blijft idempotent.

@@ -262,8 +262,11 @@ footer a{color:rgba(255,255,255,.75);text-decoration:none;margin:0 10px;}
 
         <input type="hidden" name="bron" value="gratis-light">
 
-        <button type="submit">Stuur me de sheet →</button>
-        <p class="privacy-note">We gebruiken je e-mailadres alleen om je de sheet te sturen + max. 1 tip per maand. Uitschrijven met één klik. <a href="/privacy/">Privacybeleid</a>.</p>
+        <label><input type="checkbox" name="toestemming" required> Ik vraag de gratis sheet per e-mail aan. <a href="/privacy/">Privacybeleid</a>.</label>
+        <label><input type="checkbox" name="marketing"> Ja, stuur mij ook maximaal één tip per maand. Afmelden kan via elke tipmail.</label>
+        <div id="signup-verificatie" aria-live="polite">Verificatie wordt geladen…</div>
+        <button type="submit" disabled>Stuur me de sheet →</button>
+        <p class="privacy-note">We gebruiken je e-mailadres voor de aangevraagde sheet. Tips ontvang je alleen als je daarvoor kiest. <a href="/privacy/">Privacybeleid</a>.</p>
         <div class="status" id="form-status" role="alert" aria-live="polite"></div>
       </form>
     </aside>
@@ -286,19 +289,43 @@ footer a{color:rgba(255,255,255,.75);text-decoration:none;margin:0 10px;}
   var form = document.getElementById('signup-form');
   var status = document.getElementById('form-status');
   if (!form) return;
+  var submitButton = form.querySelector('button[type="submit"]');
+  fetch('/api/subscribe-config').then(function(resp) {
+    if (!resp.ok) throw new Error('config');
+    return resp.json();
+  }).then(function(config) {
+    var script = document.createElement('script');
+    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    script.onload = function() {
+      document.getElementById('signup-verificatie').textContent = '';
+      window.turnstile.render('#signup-verificatie', {
+        sitekey: config.siteKey, action: 'gratis-sheet',
+        callback: function() { submitButton.disabled = false; },
+        'expired-callback': function() { submitButton.disabled = true; },
+        'error-callback': function() { submitButton.disabled = true; }
+      });
+    };
+    script.onerror = function() { status.textContent = 'Verificatie is niet beschikbaar. Probeer later opnieuw.'; };
+    document.head.appendChild(script);
+  }).catch(function() { status.textContent = 'Inschrijven is tijdelijk niet beschikbaar. Probeer later opnieuw.'; });
   form.addEventListener('submit', async function(e){
     e.preventDefault();
     status.className = 'status';
     status.textContent = '';
+    submitButton.disabled = true;
     var data = new FormData(form);
     var payload = {};
     data.forEach(function(v,k){ payload[k] = v; });
+    payload.toestemming = data.has('toestemming');
+    payload.marketing = data.has('marketing');
     try {
       var resp = await fetch('/api/subscribe', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify(payload)
       });
+      submitButton.disabled = true;
+      if (window.turnstile) window.turnstile.reset();
       if (resp.ok) {
         form.reset();
         status.className = 'status success';
@@ -309,6 +336,7 @@ footer a{color:rgba(255,255,255,.75);text-decoration:none;margin:0 10px;}
         status.textContent = msg || 'Er ging iets mis. Probeer het opnieuw of mail support@boekhoudbaar.nl.';
       }
     } catch (err) {
+      if (window.turnstile) window.turnstile.reset();
       status.className = 'status error';
       status.textContent = 'Geen verbinding. Probeer het opnieuw.';
     }

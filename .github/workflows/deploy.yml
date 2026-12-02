@@ -307,7 +307,7 @@ jobs:
         run: |
           if [ -z "$LICENCE_EXEC_URL" ]; then
             echo "::warning title=LICENCE_EXEC_URL ontbreekt::Stel deze secret in voor automatische health-check (de /exec URL van je licentieserver-deploy)."
-            exit 0
+            exit 1
           fi
           HTTP=$(curl -s -L -o /tmp/health.json -w "%{http_code}" \
             "${LICENCE_EXEC_URL}?actie=health")
@@ -317,11 +317,7 @@ jobs:
             echo "::error title=Licentieserver onbereikbaar::HTTP $HTTP. Recente deploy mogelijk broken — check Apps Script Executions log."
             exit 1
           fi
-          if echo "$BODY" | grep -qi '"ok"\s*:\s*true\|"healthy"\s*:\s*true'; then
-            echo "✅ Licentieserver healthy"
-          else
-            echo "::warning title=Licentieserver bereikbaar maar geen ok-response::Body: $BODY"
-          fi
+          node scripts/check-health-response.js /tmp/health.json
 
       # ── FAIL-NOTIFICATION via email naar owner als hierboven faalt
       - name: E-mail bij deploy-falen

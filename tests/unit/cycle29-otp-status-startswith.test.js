@@ -32,7 +32,7 @@ describe('CYCLE 29: OTP endpoints status startsWith-check', () => {
   });
 
   test('activeerOtpEndpoint_ gebruikt startsWith(actief)', () => {
-    const startIdx = src.indexOf('function activeerOtpEndpoint_(');
+    const startIdx = src.indexOf('function activeerOtpEndpoint_ZonderLock_(');
     const body = src.slice(startIdx, src.indexOf('\n}\n', startIdx) + 2);
     expect(body).toMatch(/startsWith\(['"]actief['"]\)/);
     expect(body).not.toMatch(/String\(data\[i\]\[4\]\)\.toLowerCase\(\) !== ['"]actief['"]/);
