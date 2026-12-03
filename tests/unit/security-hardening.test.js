@@ -78,6 +78,23 @@ describe('security: checkout and authenticated provider state', () => {
     s.ctx.verwerkMollieWebhook_(e);
     expect(s.ctx.stuurLicentiemail_).toHaveBeenCalledTimes(2);
   });
+  test('storage failure after mail keeps pending and retries the same licence', () => {
+    const s=server(), e={parameter:{id:'tr_fixture'}};
+    s.ctx.stuurLicentiemail_.mockImplementationOnce(()=>s.failStorage(true));
+    expect(()=>s.ctx.verwerkMollieWebhook_(e)).toThrow('storage offline');
+    expect(s.rows).toHaveLength(2);
+    expect(s.rows[1][14]).toBe('pending');
+    const key=s.rows[1][0];
+    s.failStorage(false);
+    s.ctx.verwerkMollieWebhook_(e);
+    expect(s.rows).toHaveLength(2);
+    expect(s.rows[1][0]).toBe(key);
+    expect(s.rows[1][14]).toBe('aangeboden');
+    expect(s.ctx.stuurLicentiemail_).toHaveBeenCalledTimes(2);
+    s.ctx.verwerkMollieWebhook_(e);
+    expect(s.ctx.stuurLicentiemail_).toHaveBeenCalledTimes(2);
+    expect(s.lock.releaseLock).toHaveBeenCalledTimes(3);
+  });
   test('expired drip sequence never restarts after sent keys are cleaned', () => {
     const s=server();
     s.rows.push(['KEY','Klant','test@example.nl','','Actief','','',new Date(Date.now()-100*86400000)]);
