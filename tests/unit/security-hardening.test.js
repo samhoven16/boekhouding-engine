@@ -203,3 +203,27 @@ describe('security: bounded subscription API',()=>{
     expect(payload.updateEnabled).toBe(false);expect(payload.attributes.MARKETING_TOESTEMMING).toBe(false);expect(payload.listIds).toBeUndefined();
   });
 });
+
+
+describe('security: signup verification feedback',()=>{
+  async function bootstrap(failure=false){
+    const status={textContent:''}, button={disabled:true};
+    let widget, script;
+    const form={querySelector:()=>button,addEventListener:jest.fn()};
+    const document={getElementById:id=>id==='signup-form'?form:id==='form-status'?status:{textContent:'loading'},createElement:()=>({}),head:{appendChild:s=>{script=s;}}};
+    const timeout=jest.fn(()=>({deadline:true}));
+    const fetch=jest.fn(async()=>{if(failure)throw new Error('timeout');return {ok:true,json:async()=>({siteKey:'fixture'})};});
+    const window={turnstile:{render:(selector,options)=>{widget=options;}}};
+    const source=fs.readFileSync(path.resolve(__dirname,'../../website/gratis/index.html'),'utf8').match(/<script>\s*\(function\(\)\{[\s\S]*?<\/script>/)[0].replace(/^<script>|<\/script>$/g,'');
+    vm.runInNewContext(source,{document,window,fetch,AbortSignal:{timeout}});
+    for(let i=0;i<8;i++)await Promise.resolve();
+    if(script)script.onload();
+    return {status,button,widget,fetch,timeout};
+  }
+  test('config timeout reports failure and keeps submission disabled',async()=>{
+    const s=await bootstrap(true);expect(s.timeout).toHaveBeenCalledWith(10000);expect(s.fetch.mock.calls[0][1].signal).toEqual({deadline:true});expect(s.status.textContent).toContain('tijdelijk niet beschikbaar');expect(s.button.disabled).toBe(true);
+  });
+  test.each(['error-callback','expired-callback'])('%s explains recovery and requires fresh verification',async event=>{
+    const s=await bootstrap();s.widget.callback();expect(s.button.disabled).toBe(false);s.widget[event]();expect(s.button.disabled).toBe(true);expect(s.status.textContent).not.toBe('');s.widget.callback();expect(s.status.textContent).toBe('');expect(s.button.disabled).toBe(false);
+  });
+});
