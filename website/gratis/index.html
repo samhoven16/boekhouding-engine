@@ -296,7 +296,14 @@ footer a{color:rgba(255,255,255,.75);text-decoration:none;margin:0 10px;}
   }).then(function(config) {
     var script = document.createElement('script');
     script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    var loadExpired = false;
+    var loadTimer = setTimeout(function() {
+      loadExpired = true;
+      status.textContent = 'Verificatie laden duurt te lang. Vernieuw de pagina en probeer opnieuw.';
+    }, 10000);
     script.onload = function() {
+      clearTimeout(loadTimer);
+      if (loadExpired) return;
       document.getElementById('signup-verificatie').textContent = '';
       window.turnstile.render('#signup-verificatie', {
         sitekey: config.siteKey, action: 'gratis-sheet',
@@ -305,7 +312,7 @@ footer a{color:rgba(255,255,255,.75);text-decoration:none;margin:0 10px;}
         'error-callback': function() { submitButton.disabled = true; status.textContent = 'Verificatie mislukt. Vernieuw de pagina en probeer opnieuw.'; }
       });
     };
-    script.onerror = function() { status.textContent = 'Verificatie is niet beschikbaar. Probeer later opnieuw.'; };
+    script.onerror = function() { clearTimeout(loadTimer); status.textContent = 'Verificatie is niet beschikbaar. Probeer later opnieuw.'; };
     document.head.appendChild(script);
   }).catch(function() { status.textContent = 'Inschrijven is tijdelijk niet beschikbaar. Probeer later opnieuw.'; });
   form.addEventListener('submit', async function(e){
