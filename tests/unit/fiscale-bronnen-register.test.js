@@ -27,6 +27,11 @@ const B = createGasRuntime(['Config.gs', 'Utils.gs', 'Belastingadvies.gs'], { Da
 const lees = (sleutel) => sleutel.split('.').reduce((o, k) => o[k], B);
 
 describe('fiscaal bronnenregister ↔ Belastingadvies.gs', () => {
+  test('register is niet verlopen op de huidige UTC-datum (geen fiscale bronverificatie)', () => {
+    const vandaag = new Date().toISOString().slice(0, 10);
+    expect(vandaag <= reg.geldigTot).toBe(true);
+  });
+
   test('register is niet leeg en heeft een verloopdatum', () => {
     expect(reg.bronnen.length).toBeGreaterThan(10);
     expect(reg.geldigTot).toMatch(/^\d{4}-\d{2}-\d{2}$/);
