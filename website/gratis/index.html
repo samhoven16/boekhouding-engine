@@ -290,7 +290,7 @@ footer a{color:rgba(255,255,255,.75);text-decoration:none;margin:0 10px;}
   var status = document.getElementById('form-status');
   if (!form) return;
   var submitButton = form.querySelector('button[type="submit"]');
-  fetch('/api/subscribe-config').then(function(resp) {
+  fetch('/api/subscribe-config', { signal: AbortSignal.timeout(10000) }).then(function(resp) {
     if (!resp.ok) throw new Error('config');
     return resp.json();
   }).then(function(config) {
@@ -300,9 +300,9 @@ footer a{color:rgba(255,255,255,.75);text-decoration:none;margin:0 10px;}
       document.getElementById('signup-verificatie').textContent = '';
       window.turnstile.render('#signup-verificatie', {
         sitekey: config.siteKey, action: 'gratis-sheet',
-        callback: function() { submitButton.disabled = false; },
-        'expired-callback': function() { submitButton.disabled = true; },
-        'error-callback': function() { submitButton.disabled = true; }
+        callback: function() { status.textContent = ''; submitButton.disabled = false; },
+        'expired-callback': function() { submitButton.disabled = true; status.textContent = 'Verificatie verlopen. Verifieer opnieuw om de sheet aan te vragen.'; },
+        'error-callback': function() { submitButton.disabled = true; status.textContent = 'Verificatie mislukt. Vernieuw de pagina en probeer opnieuw.'; }
       });
     };
     script.onerror = function() { status.textContent = 'Verificatie is niet beschikbaar. Probeer later opnieuw.'; };
