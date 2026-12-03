@@ -77,7 +77,7 @@ function saniteer_(waarde) {
  */
 function saniteerObject_(obj, _depth) {
   const d = (_depth || 0);
-  if (d > 6) return obj;  // safety-bail
+  if (d > 6) throw new Error('Invoer is te diep genest.');
   if (obj === null || obj === undefined) return obj;
   if (typeof obj === 'string') return saniteer_(obj);
   if (typeof obj === 'number' || typeof obj === 'boolean') return obj;
@@ -87,6 +87,9 @@ function saniteerObject_(obj, _depth) {
     Object.keys(obj).forEach(function(k) {
       // Sleutel ook saniteren (paranoia: voorkomt prototype-pollution-strings)
       const veiligeKey = saniteer_(k).slice(0, 200);
+      if (['__proto__', 'prototype', 'constructor'].indexOf(veiligeKey) !== -1) {
+        throw new Error('Ongeldige veldnaam.');
+      }
       out[veiligeKey] = saniteerObject_(obj[k], d + 1);
     });
     return out;
@@ -483,12 +486,30 @@ function _verwerkDeclaratie_(ss, s, raw) {
 }
 
 // ─── BON OPSLAAN ─────────────────────────────
+function valideerBonUpload_(base64Data, mimeType) {
+  const mime = mimeType || 'image/jpeg';
+  const types = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' };
+  if (!Object.prototype.hasOwnProperty.call(types, mime)) throw new Error('Gebruik een JPG, PNG, WebP of PDF.');
+  if (typeof base64Data !== 'string' || !base64Data.length || base64Data.length > 13981016 || base64Data.length % 4 !== 0 ||
+      !/^[A-Za-z0-9+/]*={0,2}$/.test(base64Data)) {
+    throw new Error('Ongeldig bestand of groter dan 10 MB.');
+  }
+  const bytes = Utilities.base64Decode(base64Data);
+  if (!bytes.length || bytes.length > 10 * 1024 * 1024) throw new Error('Bestand mag maximaal 10 MB zijn.');
+  const b = bytes.slice(0, 12).map(function(v) { return v & 255; });
+  const start = function(sig) { return sig.every(function(v, i) { return b[i] === v; }); };
+  const klopt = mime === 'image/jpeg' ? start([255, 216, 255]) :
+    mime === 'image/png' ? start([137, 80, 78, 71, 13, 10, 26, 10]) :
+    mime === 'application/pdf' ? start([37, 80, 68, 70, 45]) :
+    start([82, 73, 70, 70]) && b[8] === 87 && b[9] === 69 && b[10] === 66 && b[11] === 80;
+  if (!klopt) throw new Error('Bestandsinhoud komt niet overeen met het bestandstype.');
+  return { bytes: bytes, mime: mime, ext: types[mime] };
+}
+
 function _slaBonoOp_(base64Data, mimeType, naam) {
   try {
-    const decoded = Utilities.base64Decode(base64Data);
-    const mime    = mimeType || 'image/jpeg';
-    const ext     = mime.includes('pdf') ? 'pdf' : (mime.split('/')[1] || 'jpg');
-    const blob    = Utilities.newBlob(decoded, mime, naam.replace(/[/\\:*?"<>|]/g, '_') + '.' + ext);
+    const upload = valideerBonUpload_(base64Data, mimeType);
+    const blob = Utilities.newBlob(upload.bytes, upload.mime, naam.replace(/[/\\:*?"<>|]/g, '_') + '.' + upload.ext);
     // drive.file: resolve via opgeslagen ID (find-or-create), geen whole-Drive-zoeken.
     const folder = getOfMaakLosseMap_('DRIVE_BONNETJES', 'Bonnetjes & Ontvangstbewijzen');
     return folder.createFile(blob).getUrl();
@@ -580,7 +601,7 @@ function zetGeminiApiKey() {
     'Gemini API-key instellen (AI bon-scan)',
     'Plak hier je Google Gemini API-key (gratis aan te maken op aistudio.google.com → "Get API key").\n' +
     'Hiermee leest "Nieuwe boeking → Upload + AI" automatisch leverancier, datum en bedrag van een bon.\n\n' +
-    'Wordt versleuteld opgeslagen — niet zichtbaar in de Apps Script-editor. Laat leeg om te wissen.\n\nHuidig: ' +
+    'Wordt opgeslagen voor dit bestand. Mensen met bewerktoegang tot het script kunnen de sleutel benaderen. Laat leeg om te wissen.\n\nHuidig: ' +
       (huidig ? huidig.slice(0, 4) + '…' + huidig.slice(-4) : '(geen)'),
     ui.ButtonSet.OK_CANCEL
   );
@@ -596,7 +617,7 @@ function zetGeminiApiKey() {
     return;
   }
   props.setProperty('GEMINI_API_KEY', versleutelString_(key));
-  ui.alert('✅ Gemini API-key opgeslagen (versleuteld).', 'Vanaf nu leest de AI bij "Nieuwe boeking → Upload + AI" je bonnen automatisch uit.', ui.ButtonSet.OK);
+  ui.alert('✅ Gemini API-key opgeslagen.', 'Vanaf nu leest de AI bij "Nieuwe boeking → Upload + AI" je bonnen automatisch uit.', ui.ButtonSet.OK);
 }
 
 /**
@@ -629,6 +650,9 @@ function _geminiFoutNl_(err) {
 function scanDocumentMetAI(base64Data, mimeType) {
   const apiKey = ontsleutelString_(PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY'));
   if (!apiKey) return { fout: 'Gemini API-sleutel niet ingesteld (Boekhoudbaar → Instellingen → 🤖 Eigen Gemini API-key).' };
+
+  try { valideerBonUpload_(base64Data, mimeType); }
+  catch (uploadErr) { return { fout: uploadErr.message }; }
 
   // OWASP LLM10 mitigatie: rate-limit op AI-calls. Zonder limiet kan klant
   // (per ongeluk of malicious) 1000× scannen → Gemini-quota uitputten + kosten.

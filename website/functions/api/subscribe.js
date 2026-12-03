@@ -11,9 +11,8 @@
  *                     "no list" en moet de Brevo-automation op
  *                     attribuut BRON='gratis-light' triggeren.
  *
- * Als BREVO_API_KEY niet is gezet: function logt en geeft 200 terug.
- * Geen storage in deze repo — privacy-propositie (Layer 1: geen tracking
- * door ons, gebruiker beslist zelf met Brevo wat er mee gebeurt).
+ * BREVO_API_KEY en TURNSTILE_SECRET_KEY zijn verplicht.
+ * Ontbrekende configuratie geeft 503; nooit succes voor verloren inschrijvingen.
  */
 
 function geldigEmail(s) {
@@ -30,29 +29,56 @@ function veilig(s, max) {
 export async function onRequestPost(context) {
   const { request, env } = context;
 
+  const origin = request.headers.get('origin');
+  if (!origin || origin !== new URL(request.url).origin) return new Response('Ongeldige herkomst.', { status: 403 });
+  if (!env.BREVO_API_KEY || !env.TURNSTILE_SECRET_KEY) {
+    return new Response('Inschrijven is tijdelijk niet beschikbaar. Probeer later opnieuw.', { status: 503 });
+  }
   let data;
   try {
-    data = await request.json();
+    // Bound the streamed body rather than trusting Content-Length.
+    const reader = request.body && request.body.getReader();
+    if (!reader) return new Response('Ongeldige verzoekdata.', { status: 400 });
+    const chunks = []; let size = 0;
+    while (true) {
+      const part = await reader.read();
+      if (part.done) break;
+      size += part.value.byteLength;
+      if (size > 4096) { await reader.cancel(); return new Response('Verzoek te groot.', { status: 413 }); }
+      chunks.push(part.value);
+    }
+    const bytes = new Uint8Array(size); let offset = 0;
+    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
+    data = JSON.parse(new TextDecoder().decode(bytes));
   } catch (_) {
     return new Response('Ongeldige verzoekdata.', { status: 400 });
   }
 
-  const email = veilig(data.email, 254).toLowerCase();
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return new Response('Ongeldige verzoekdata.', { status: 400 });
+  if (data.toestemming !== true) return new Response('Bevestig je aanvraag voor de gratis sheet.', { status: 400 });
+  if (typeof data.email !== 'string' || data.email.length > 254) return new Response('Ongeldig e-mailadres.', { status: 400 });
+  const email = data.email.trim().toLowerCase();
   if (!geldigEmail(email)) {
     return new Response('Vul een geldig e-mailadres in.', { status: 400 });
   }
 
+  const token = data['cf-turnstile-response'];
+  if (typeof token !== 'string' || !token || token.length > 2048) return new Response('Voltooi de botverificatie.', { status: 400 });
+  try {
+    const verification = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+      method: 'POST',
+      signal: AbortSignal.timeout(10000),
+      body: new URLSearchParams({ secret: env.TURNSTILE_SECRET_KEY, response: token }),
+    });
+    if (!verification.ok) return new Response('Verificatie tijdelijk niet beschikbaar.', { status: 503 });
+    const result = await verification.json();
+    if (result.success !== true || result.hostname !== new URL(request.url).hostname || result.action !== 'gratis-sheet') {
+      return new Response('Botverificatie mislukt. Vernieuw de pagina.', { status: 403 });
+    }
+  } catch (_) { return new Response('Verificatie tijdelijk niet beschikbaar.', { status: 503 }); }
+
   const naam = veilig(data.naam, 64);
   const bron = veilig(data.bron, 64) || 'website';
-
-  // Geen API key beschikbaar: log + return success zodat de UX niet breekt
-  // tijdens initiële deploy. Inschrijvingen gaan dan verloren — bewust
-  // gekozen boven een rode foutmelding aan de bezoeker.
-  if (!env.BREVO_API_KEY) {
-    console.log('[subscribe] Geen BREVO_API_KEY; gemiste lead: ' +
-      JSON.stringify({ email, naam, bron }));
-    return new Response('OK', { status: 200 });
-  }
 
   const payload = {
     email,
@@ -60,10 +86,13 @@ export async function onRequestPost(context) {
       VOORNAAM: naam,
       BRON: bron,
       INGESCHREVEN_OP: new Date().toISOString(),
+      MARKETING_TOESTEMMING: data.marketing === true,
+      TOESTEMMING_VERSIE: '2026-12-02',
     },
-    updateEnabled: true,
+    // Existing contacts are not silently re-subscribed or overwritten.
+    updateEnabled: false,
   };
-  if (env.BREVO_LIST_ID) {
+  if (data.marketing === true && env.BREVO_LIST_ID) {
     const id = parseInt(env.BREVO_LIST_ID, 10);
     if (Number.isFinite(id) && id > 0) payload.listIds = [id];
   }
@@ -71,6 +100,7 @@ export async function onRequestPost(context) {
   try {
     const resp = await fetch('https://api.brevo.com/v3/contacts', {
       method: 'POST',
+      signal: AbortSignal.timeout(10000),
       headers: {
         accept: 'application/json',
         'content-type': 'application/json',
@@ -84,9 +114,7 @@ export async function onRequestPost(context) {
       return new Response('OK', { status: 200 });
     }
 
-    let detail = '';
-    try { detail = (await resp.text()).slice(0, 200); } catch (_) {}
-    console.error('[subscribe] Brevo error', resp.status, detail);
+    console.error('[subscribe] Brevo error', resp.status);
     return new Response('Inschrijven lukte niet. Mail support@boekhoudbaar.nl als dit blijft hangen.', { status: 502 });
   } catch (err) {
     console.error('[subscribe] Fetch error', err && err.message);

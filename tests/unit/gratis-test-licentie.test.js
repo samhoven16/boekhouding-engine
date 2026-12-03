@@ -2,7 +2,7 @@
  * tests/unit/gratis-test-licentie.test.js
  *
  * Regressie uit live test: bij activeren kreeg de eigenaar "dit e-mailadres is
- * niet bekend als klant" omdat de oude genereerHandmatigeLicentie een sleutel
+ * niet bekend als klant" omdat de oude genereerHandmatigeLicentie_ een sleutel
  * ZONDER e-mail aanmaakte — terwijl de OTP-activatie juist op e-mail zoekt. Nu
  * maakt maakTestLicentieVoor_(email) een geldige, direct OTP-activeerbare licentie.
  */

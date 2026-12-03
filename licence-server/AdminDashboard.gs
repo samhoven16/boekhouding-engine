@@ -436,7 +436,7 @@ function adminKlantActie(token, email, actie) {
 /**
  * google.script.run target: geef jezelf (of een tester) een GRATIS, direct
  * OTP-activeerbare test-licentie zonder de code-editor. Lost op dat
- * genereerHandmatigeLicentie() op een STANDALONE licence-server niet werkt
+ * genereerHandmatigeLicentie_() op een STANDALONE licence-server niet werkt
  * (SpreadsheetApp.getUi() bestaat daar niet). De pure kern maakTestLicentieVoor_
  * leeft in Code.gs en schrijft een geldige BKHE-rij met e-mail (→ OTP-vindbaar).
  */
@@ -465,11 +465,11 @@ function adminSetupActie(token, welke) {
     return _adminCheckLicentieSheet_();
   }
   if (welke === 'licentie-sheet-aanmaken') {
-    if (typeof setupLicentieSheet !== 'function') {
-      return { ok: false, fout: 'setupLicentieSheet niet beschikbaar.' };
+    if (typeof setupLicentieSheet_ !== 'function') {
+      return { ok: false, fout: 'setupLicentieSheet_ niet beschikbaar.' };
     }
     try {
-      setupLicentieSheet();
+      setupLicentieSheet_();
       const id = PropertiesService.getScriptProperties().getProperty('LICENTIE_SHEET_ID');
       return { ok: true, bericht: 'Nieuwe licentie-sheet aangemaakt. ID staat ingesteld.',
         nieuweSheetId: id };
@@ -492,13 +492,13 @@ function adminSetupActie(token, welke) {
     } catch (e) { return { ok: false, fout: e.message }; }
   }
   if (welke === 'brevo-token') {
-    if (typeof setupBrevoWebhookToken === 'function') {
+    if (typeof setupBrevoWebhookToken_ === 'function') {
       try {
-        const url = setupBrevoWebhookToken();
+        const url = setupBrevoWebhookToken_();
         return { ok: true, bericht: url ? ('Brevo-webhook-URL: ' + url) : 'Token aangemaakt — zet eerst WEB_APP_EXEC_URL.' };
       } catch (e) { return { ok: false, fout: e.message }; }
     }
-    return { ok: false, fout: 'setupBrevoWebhookToken niet beschikbaar.' };
+    return { ok: false, fout: 'setupBrevoWebhookToken_ niet beschikbaar.' };
   }
   return { ok: false, fout: 'Onbekende setup-actie.' };
 }

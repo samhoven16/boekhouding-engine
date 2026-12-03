@@ -34,7 +34,7 @@ function run(cmd, opts = {}) {
   return execSync(cmd, {
     cwd: LICENCE_DIR,
     encoding: 'utf8',
-    env: { ...process.env, NODE_TLS_REJECT_UNAUTHORIZED: '0' },
+    env: { ...process.env },
     stdio: opts.silent ? ['inherit', 'pipe', 'pipe'] : 'inherit',
     ...opts,
   });

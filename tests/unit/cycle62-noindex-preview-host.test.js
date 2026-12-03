@@ -107,3 +107,12 @@ describe('CYCLE 62: noindex-middleware voor niet-canonieke hosts', () => {
     expect(codeOnly).not.toMatch(/\bfetch\(|XMLHttpRequest|analytics/i);
   });
 });
+
+
+test.each(['https://www.boekhoudbaar.nl/api/subscribe-config','https://branch.pages.dev/api/subscribe'])('Function responses preserve static security policy: %s',async url=>{
+  const headers=fs.readFileSync(path.resolve(__dirname,'../../website/_headers'),'utf8').split('/*\n')[1].split('\n\n')[0].trim().split('\n');
+  const response=await laadMiddleware()(maakContext(url,{'Cache-Control':'no-store','Content-Type':'application/json'}));
+  for(const line of headers){const split=line.trim().indexOf(': ');expect(response.headers.get(line.trim().slice(0,split))).toBe(line.trim().slice(split+2));}
+  expect(response.headers.get('Cache-Control')).toBe('no-store');
+  expect(response.headers.get('Content-Type')).toBe('application/json');
+});

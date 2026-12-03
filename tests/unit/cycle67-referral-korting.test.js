@@ -97,7 +97,7 @@ describe('CYCLE 67: referral-korting echt toegepast', () => {
 
   test('geen ref → volle prijs €49.00', () => {
     const { ctx, getLaatstePayload } = bouwCtx({});
-    ctx.maakBetaling('Bob', KOPER, '');
+    ctx.maakBetaling('Bob', KOPER, '', { directeLevering: true, verliesHerroepingsrecht: true });
     expect(getLaatstePayload().amount.value).toBe('49.00');
   });
 
@@ -105,7 +105,7 @@ describe('CYCLE 67: referral-korting echt toegepast', () => {
     const { ctx, getLaatstePayload } = bouwCtx({
       rows: [['KEY-1', 'Alice', VERWIJZER, 'eenmalig', 'actief', '', '', '', '']],
     });
-    ctx.maakBetaling('Bob', KOPER, REF_ALICE);
+    ctx.maakBetaling('Bob', KOPER, REF_ALICE, { directeLevering: true, verliesHerroepingsrecht: true });
     const p = getLaatstePayload();
     expect(p.amount.value).toBe('44.00');
     expect(p.metadata.refKortingToegepast).toBe(5);
@@ -117,7 +117,7 @@ describe('CYCLE 67: referral-korting echt toegepast', () => {
     const { ctx, getLaatstePayload } = bouwCtx({
       rows: [['KEY-1', 'Bob', KOPER, 'eenmalig', 'actief', '', '', '', '']],
     });
-    ctx.maakBetaling('Bob', KOPER, koperRef);
+    ctx.maakBetaling('Bob', KOPER, koperRef, { directeLevering: true, verliesHerroepingsrecht: true });
     expect(getLaatstePayload().amount.value).toBe('49.00');
   });
 
@@ -125,7 +125,7 @@ describe('CYCLE 67: referral-korting echt toegepast', () => {
     const { ctx, getLaatstePayload } = bouwCtx({
       rows: [['KEY-1', 'Alice', VERWIJZER, 'eenmalig', 'actief', '', '', '', '']],
     });
-    ctx.maakBetaling('Bob', KOPER, 'NIET_BESTAAND');
+    ctx.maakBetaling('Bob', KOPER, 'NIET_BESTAAND', { directeLevering: true, verliesHerroepingsrecht: true });
     expect(getLaatstePayload().amount.value).toBe('49.00');
   });
 
@@ -133,14 +133,14 @@ describe('CYCLE 67: referral-korting echt toegepast', () => {
     const { ctx, getLaatstePayload } = bouwCtx({
       rows: [['KEY-1', 'Alice', VERWIJZER, 'eenmalig', 'ingetrokken', '', '', '', '']],
     });
-    ctx.maakBetaling('Bob', KOPER, REF_ALICE);
+    ctx.maakBetaling('Bob', KOPER, REF_ALICE, { directeLevering: true, verliesHerroepingsrecht: true });
     expect(getLaatstePayload().amount.value).toBe('49.00');
   });
 
   test('sheet-fout → fail-closed (geen revenue-leak)', () => {
     const { ctx, getLaatstePayload } = bouwCtx({});
     ctx.getLicentieSheet_ = () => { throw new Error('sheet down'); };
-    ctx.maakBetaling('Bob', KOPER, REF_ALICE);
+    ctx.maakBetaling('Bob', KOPER, REF_ALICE, { directeLevering: true, verliesHerroepingsrecht: true });
     expect(getLaatstePayload().amount.value).toBe('49.00');
   });
 
@@ -148,8 +148,8 @@ describe('CYCLE 67: referral-korting echt toegepast', () => {
     const { ctx } = bouwCtx({
       rows: [['KEY-1', 'Alice', VERWIJZER, 'eenmalig', 'actief', '', '', '', '']],
     });
-    const r1 = ctx.maakBetaling('Bob', KOPER, REF_ALICE);
-    const r2 = ctx.maakBetaling('Bob', KOPER, REF_ALICE);
+    const r1 = ctx.maakBetaling('Bob', KOPER, REF_ALICE, { directeLevering: true, verliesHerroepingsrecht: true });
+    const r2 = ctx.maakBetaling('Bob', KOPER, REF_ALICE, { directeLevering: true, verliesHerroepingsrecht: true });
     expect(r1.checkoutUrl).toBe(r2.checkoutUrl);   // dezelfde URL hergebruikt
   });
 });

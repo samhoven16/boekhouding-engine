@@ -124,3 +124,7 @@ const ctx = createGasRuntime(['Config.gs', 'Utils.gs', 'Domain.gs']);
 ctx.getSpreadsheet_ = jest.fn(() => mockSs);  // post-run override
 ctx.maakJournaalpost_ = jest.fn();             // post-run override
 ```
+
+## Beveiliging en klantrechten — 2 december 2026
+
+`tests/unit/security-hardening.test.js` verifieert checkout-toestemming, refund/chargeback met oude cache, intrekkingsfouten, herstel van eerste levering, verlopen drips, publiek RPC-oppervlak, OTP-locks, uploads, prototypevelden/dieptelimiet, de health-gate en de inschrijf-API. Mockdiensten vervangen alle externe verwerking; er worden geen echte betalingen of mails uitgevoerd.

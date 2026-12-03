@@ -87,8 +87,12 @@
       "name": "Boekhoudbaar",
       "description": "Boekhouding voor ZZP'ers in Google Sheets — eenmalig €49, geen abonnement.",
       "inLanguage": "nl-NL",
-      "publisher": { "@id": "https://www.boekhoudbaar.nl/#org" },
-      "about": { "@id": "https://www.boekhoudbaar.nl/#org" }
+      "publisher": {
+        "@id": "https://www.boekhoudbaar.nl/#org"
+      },
+      "about": {
+        "@id": "https://www.boekhoudbaar.nl/#org"
+      }
     },
     {
       "@type": "SoftwareApplication",
@@ -133,10 +137,27 @@
       "alternateName": "Hoven Strategy & Solutions",
       "url": "https://www.boekhoudbaar.nl/",
       "logo": "https://www.boekhoudbaar.nl/logo.svg",
-      "founder": { "@type": "Person", "name": "Sam Hoven", "url": "https://www.boekhoudbaar.nl/over/" },
-      "foundingLocation": { "@type": "Place", "address": { "@type": "PostalAddress", "addressCountry": "NL" } },
-      "address": { "@type": "PostalAddress", "addressCountry": "NL", "addressLocality": "Nederland" },
-      "areaServed": { "@type": "Country", "name": "Netherlands" },
+      "founder": {
+        "@type": "Person",
+        "name": "Sam Hoven",
+        "url": "https://www.boekhoudbaar.nl/over/"
+      },
+      "foundingLocation": {
+        "@type": "Place",
+        "address": {
+          "@type": "PostalAddress",
+          "addressCountry": "NL"
+        }
+      },
+      "address": {
+        "@type": "PostalAddress",
+        "addressCountry": "NL",
+        "addressLocality": "Nederland"
+      },
+      "areaServed": {
+        "@type": "Country",
+        "name": "Netherlands"
+      },
       "vatID": "NL004384587B39",
       "taxID": "87254697",
       "slogan": "Jouw boekhouding hoort van jou te zijn — eenmalig €49.",
@@ -156,7 +177,12 @@
     {
       "@type": "BreadcrumbList",
       "itemListElement": [
-        {"@type": "ListItem", "position": 1, "name": "Boekhoudbaar", "item": "https://www.boekhoudbaar.nl/"}
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Boekhoudbaar",
+          "item": "https://www.boekhoudbaar.nl/"
+        }
       ]
     },
     {
@@ -232,7 +258,7 @@
           "name": "Google geeft een \"niet-geverifieerde app\"-waarschuwing — is dat veilig?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Ja, dat is correct én verwacht. Boekhoudbaar heeft Google's officiële OAuth-app-verificatie — een uitgebreid reviewproces van enkele weken (demo, scope-onderbouwing, domeincontrole) — nog niet volledig doorlopen. De waarschuwing zegt niets over veiligheid; hij verschijnt voor ALLE Apps Scripts die niet door Google zijn geverifieerd. Klik 'Geavanceerd' → 'Ga naar Boekhoudbaar (onveilig)' — standaard-procedure. De code is source-available op GitHub voor inspectie."
+            "text": "Google heeft de gevraagde toegang nog niet geverifieerd. Beoordeel de machtigingen en onze privacyverklaring. Ga alleen verder als je de app vertrouwt. De broncode is beschikbaar op GitHub; bij twijfel kun je stoppen en uitleg vragen."
           }
         }
       ]
@@ -1715,9 +1741,8 @@
 
       <details id="google-warning">
         <summary>Google geeft een "niet-geverifieerde app"-waarschuwing — is dat veilig?</summary>
-        <p>Ja, dat is correct én verwacht. Boekhoudbaar is een klein NL-bedrijf en heeft Google's officiële OAuth-app-verificatie — een uitgebreid reviewproces van enkele weken (demo, scope-onderbouwing, domeincontrole) — nog niet volledig doorlopen. <strong>De waarschuwing zegt niets over veiligheid</strong>: hij verschijnt voor ALLE Apps Scripts die niet door Google zijn geverifieerd, óók eerlijke kleine producten zoals deze.</p>
-        <p><strong>Wat de waarschuwing concreet betekent:</strong> Google weet niet of mijn app-naam, logo en privacy-policy door een grote organisatie zijn nagekeken. Dat is alles. De code zelf draait wel binnen Google's eigen infrastructuur, op jouw Drive, met OAuth-permissies die jij expliciet bevestigt.</p>
-        <p><strong>Eerlijk advies:</strong> klik op <em>"Geavanceerd"</em> → <em>"Ga naar Boekhoudbaar (onveilig)"</em>. Dat is standaard-procedure bij niet-geverifieerde Apps Scripts in NL. Wil je 100% zekerheid? Lees eerst de code op <a href="https://github.com/samhoven16/boekhouding-engine" target="_blank" rel="noopener">GitHub</a> (source-available) of mail <a href="mailto:support@boekhoudbaar.nl">support@boekhoudbaar.nl</a> voor uitleg. Geen druk.</p>
+        <p>Boekhoudbaar heeft Googles OAuth-verificatie nog niet volledig doorlopen. Google heeft de gevraagde toegang dus nog niet geverifieerd. Dat is een reden om de machtigingen zorgvuldig te beoordelen.</p>
+        <p>Bekijk de <a href="/privacy/">privacyverklaring</a> en de <a href="https://github.com/samhoven16/boekhouding-engine" target="_blank" rel="noopener">broncode</a>. Ga alleen verder als je de app en de gevraagde toegang vertrouwt. Bij twijfel kun je stoppen en uitleg vragen via <a href="mailto:support@boekhoudbaar.nl">support@boekhoudbaar.nl</a>.</p>
       </details>
 
     </div>
@@ -1773,7 +1798,7 @@
         <li><a href="/voorwaarden/">Voorwaarden</a></li>
         <li><a href="/dpa/">Verwerkersovereenkomst (DPA)</a></li>
         <li><a href="/herroepingsrecht/">Herroepingsrecht</a></li>
-        <li><a href="https://ec.europa.eu/consumers/odr" target="_blank" rel="noopener">ODR-platform (EU)</a></li>
+        <li><a href="https://consumer-redress.ec.europa.eu/dispute-resolution-bodies" target="_blank" rel="noopener">Informatie over geschilleninstanties (EU)</a></li>
       </ul>
     </div>
   </div>

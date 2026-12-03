@@ -1,21 +1,9 @@
-# Security Policy
+# Beveiligingsbeleid
 
-## Supported Versions
+Meld een mogelijke kwetsbaarheid privé via **support@boekhoudbaar.nl**. Vermeld het betrokken onderdeel, de versie of commit en een minimale reproductie met fictieve gegevens. Stuur geen wachtwoorden, sleutels of klantadministraties mee. Publiceer exploitdetails pas na overleg over herstel.
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+De actuele code op `main` is de onderhoudsbasis. Een lokale klantkopie wordt niet automatisch bijgewerkt; gebruik de update-instructies op https://www.boekhoudbaar.nl/update/. De release- en productiestatus moeten afzonderlijk worden gecontroleerd. De eerdere fictieve tabel met ondersteunde versies is verwijderd.
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+Test uitsluitend eigen accounts en testdata. Voer geen verstorende belastingproeven of ongeautoriseerde toegang tot klantgegevens uit. Een melding is geen toestemming om andere accounts te benaderen. Er is geen toegezegd bugbountyprogramma.
 
-## Reporting a Vulnerability
-
-Use this section to tell people how to report a vulnerability.
-
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+Bij een gelekte sleutel: trek de sleutel bij de aanbieder in, vervang hem in de serverconfiguratie en controleer het gebruik. Alleen een bestand of Git-commit verwijderen maakt een gelekte sleutel niet ongeldig. Wijzig de gedeelde Git-historie pas met een afgestemd herstelplan.
