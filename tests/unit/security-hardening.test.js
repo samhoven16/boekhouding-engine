@@ -206,7 +206,7 @@ describe('security: bounded subscription API',()=>{
 
 
 describe('security: signup verification feedback',()=>{
-  async function bootstrap(failure=false){
+  async function bootstrap(failure=false, hangScript=false){
     const status={textContent:''}, button={disabled:true};
     let widget, script;
     const form={querySelector:()=>button,addEventListener:jest.fn()};
@@ -215,11 +215,20 @@ describe('security: signup verification feedback',()=>{
     const fetch=jest.fn(async()=>{if(failure)throw new Error('timeout');return {ok:true,json:async()=>({siteKey:'fixture'})};});
     const window={turnstile:{render:(selector,options)=>{widget=options;}}};
     const source=fs.readFileSync(path.resolve(__dirname,'../../website/gratis/index.html'),'utf8').match(/<script>\s*\(function\(\)\{[\s\S]*?<\/script>/)[0].replace(/^<script>|<\/script>$/g,'');
-    vm.runInNewContext(source,{document,window,fetch,AbortSignal:{timeout}});
+    let expire;
+    const setTimeout=jest.fn(callback=>{expire=callback;return 1;});
+    const clearTimeout=jest.fn();
+    vm.runInNewContext(source,{document,window,fetch,AbortSignal:{timeout},setTimeout,clearTimeout});
     for(let i=0;i<8;i++)await Promise.resolve();
-    if(script)script.onload();
-    return {status,button,widget,fetch,timeout};
+    if(script && !hangScript)script.onload();
+    return {status,button,widget,fetch,timeout,expire,script,setTimeout,clearTimeout};
   }
+  test('stalled script reports recovery and ignores late load',async()=>{
+    const s=await bootstrap(false,true);expect(s.setTimeout).toHaveBeenCalledWith(expect.any(Function),10000);s.expire();expect(s.status.textContent).toContain('duurt te lang');expect(s.button.disabled).toBe(true);s.script.onload();expect(s.clearTimeout).toHaveBeenCalledWith(1);expect(s.button.disabled).toBe(true);
+  });
+  test('script load failure cancels timer and explains unavailability',async()=>{
+    const s=await bootstrap(false,true);s.script.onerror();expect(s.clearTimeout).toHaveBeenCalledWith(1);expect(s.status.textContent).toContain('niet beschikbaar');expect(s.button.disabled).toBe(true);
+  });
   test('config timeout reports failure and keeps submission disabled',async()=>{
     const s=await bootstrap(true);expect(s.timeout).toHaveBeenCalledWith(10000);expect(s.fetch.mock.calls[0][1].signal).toEqual({deadline:true});expect(s.status.textContent).toContain('tijdelijk niet beschikbaar');expect(s.button.disabled).toBe(true);
   });
