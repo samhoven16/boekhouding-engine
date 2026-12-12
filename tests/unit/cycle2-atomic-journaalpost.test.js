@@ -36,6 +36,16 @@ describe('CYCLE 2: maakJournaalpost_ atomic-via-compensating-action', () => {
       getRange: () => ({
         setValue: (v) => setValueCalls.push(v),
       }),
+      // Match the production Sheet.createTextFinder(...).findNext() path.
+      // The booking ID is column A (index 0) in each appended journal row.
+      createTextFinder: (value) => ({
+        matchEntireCell: () => ({
+          findNext: () => {
+            const index = appendCalls.findIndex((row) => String(row[0]) === String(value));
+            return index < 0 ? null : { getRow: () => index + 1 };
+          },
+        }),
+      }),
     };
     ctx._mockSs = {
       getSheetByName: (n) => (n === 'Journaalposten' ? jpSheet : null),
