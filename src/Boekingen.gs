@@ -158,8 +158,7 @@ function maakJournaalpost_(ss, opt) {
     // Locate the immutable booking ID instead of assuming the last row belongs
     // to this writer when other executions append concurrently.
     try {
-      const idRange = sheet.getRange(1, 1, sheet.getLastRow(), 1);
-      const idCell = idRange.createTextFinder(String(boekingId)).matchEntireCell(true).findNext();
+      const idCell = sheet.createTextFinder(String(boekingId)).matchEntireCell(true).findNext();
       if (!idCell) throw new Error('Journaalpostrij niet gevonden voor corrupt-markering: ' + boekingId);
       sheet.getRange(idCell.getRow(), 17).setValue('CORRUPT');
     } catch (markErr) {
