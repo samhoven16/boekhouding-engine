@@ -45,7 +45,15 @@ check('LEDGER-001',()=>{
   const rows=[], balances={A:0,B:0}; let calls=0;
   const sheet={appendRow:r=>rows.push(Array.from(r)),getLastRow:()=>rows.length,getRange:(r,c)=>({setValue:v=>{rows[r-1][c-1]=v;}})};
   const ss={getSheetByName:()=>sheet};
-  const c=vm.createContext({SHEETS:{JOURNAALPOSTEN:'J'},BOEKING_TYPE:{JOURNAALPOST:'J'},Logger:{log(){}},noodLog_(){},schrijfAuditLog_(){},meldFataalAanOwner_(){},valideerInvariantsVoorJournaalpost_(){},valideerTransactieFormeel_(){},naarCenten_:n=>Math.round(n*100),rondBedrag_:ctx.rondBedrag_});
+  // Model only the Apps Script property store needed by the real period-lock reader.
+  // Each scenario gets isolated in-memory state; no external services or customer data.
+  const scriptProperties = new Map();
+  const properties = {
+    getProperty:key => scriptProperties.has(key) ? scriptProperties.get(key) : null,
+    setProperty:(key,value) => { scriptProperties.set(key,String(value)); return properties; },
+    deleteProperty:key => { scriptProperties.delete(key); return properties; }
+  };
+  const c=vm.createContext({SHEETS:{JOURNAALPOSTEN:'J'},BOEKING_TYPE:{JOURNAALPOST:'J'},PropertiesService:{getScriptProperties:()=>properties},Logger:{log(){}},noodLog_(){},schrijfAuditLog_(){},meldFataalAanOwner_(){},valideerInvariantsVoorJournaalpost_(){},valideerTransactieFormeel_(){},naarCenten_:n=>Math.round(n*100),rondBedrag_:ctx.rondBedrag_});
   vm.runInContext(bookings,c,{filename:'Boekingen.gs',timeout:2000});
   c.volgendBoekingId_=()=> 'BK1'; c.zoekGrootboekNaam_=x=>x;
   c.updateGrootboekSaldo_=(_ss,account,amount,side)=>{
