@@ -43,7 +43,21 @@ check('LEDGER-001',()=>{
  const examples=[]; let failed=0,total=0;
  for(const fault of ['none','debit','credit','rollback']){
   const rows=[], balances={A:0,B:0}; let calls=0;
-  const sheet={appendRow:r=>rows.push(Array.from(r)),getLastRow:()=>rows.length,getRange:(r,c)=>({setValue:v=>{rows[r-1][c-1]=v;}})};
+  const sheet={
+   appendRow:r=>rows.push(Array.from(r)),
+   getLastRow:()=>rows.length,
+   getRange:(r,c)=>({
+    setValue:v=>{rows[r-1][c-1]=v;},
+    createTextFinder:value=>({
+     matchEntireCell:()=>({
+      findNext:()=>{
+       const index=rows.findIndex(row=>String(row[0])===String(value));
+       return index<0?null:{getRow:()=>index+1};
+      }
+     })
+    })
+   })
+  };
   const ss={getSheetByName:()=>sheet};
   // Model only the Apps Script property store needed by the real period-lock reader.
   // Each scenario gets isolated in-memory state; no external services or customer data.
@@ -53,7 +67,8 @@ check('LEDGER-001',()=>{
     setProperty:(key,value) => { scriptProperties.set(key,String(value)); return properties; },
     deleteProperty:key => { scriptProperties.delete(key); return properties; }
   };
-  const c=vm.createContext({SHEETS:{JOURNAALPOSTEN:'J'},BOEKING_TYPE:{JOURNAALPOST:'J'},PropertiesService:{getScriptProperties:()=>properties},Logger:{log(){}},noodLog_(){},schrijfAuditLog_(){},meldFataalAanOwner_(){},valideerInvariantsVoorJournaalpost_(){},valideerTransactieFormeel_(){},naarCenten_:n=>Math.round(n*100),rondBedrag_:ctx.rondBedrag_});
+  const alerts=[];
+  const c=vm.createContext({SHEETS:{JOURNAALPOSTEN:'J'},BOEKING_TYPE:{JOURNAALPOST:'J'},PropertiesService:{getScriptProperties:()=>properties},Logger:{log(){}},noodLog_(){},schrijfAuditLog_(){},meldFataalAanOwner_:(...args)=>alerts.push(args),valideerInvariantsVoorJournaalpost_(){},valideerTransactieFormeel_(){},naarCenten_:n=>Math.round(n*100),rondBedrag_:ctx.rondBedrag_});
   vm.runInContext(bookings,c,{filename:'Boekingen.gs',timeout:2000});
   c.volgendBoekingId_=()=> 'BK1'; c.zoekGrootboekNaam_=x=>x;
   c.updateGrootboekSaldo_=(_ss,account,amount,side)=>{
@@ -63,8 +78,12 @@ check('LEDGER-001',()=>{
   };
   let threw=false, error=null;try{c.maakJournaalpost_(ss,{debet:'A',credit:'B',bedrag:100});}catch(e){threw=true;error=String(e && e.stack || e);}
   const active=rows.filter(r=>r[16]!=='CORRUPT').length;
-  const ok=fault==='none'?!threw&&active===1&&balances.A===100&&balances.B===-100:threw&&active===0&&balances.A===0&&balances.B===0;
-  total++;if(!ok){failed++;examples.push({fault,threw,error,active,balances});}
+  const ok=fault==='none'
+   ? !threw&&active===1&&balances.A===100&&balances.B===-100
+   : fault==='rollback'
+    ? threw&&active===0&&balances.A===100&&balances.B===0&&alerts.some(a=>a[0]==='SALDO_CORRUPT')
+    : threw&&active===0&&balances.A===0&&balances.B===0;
+  total++;if(!ok){failed++;examples.push({fault,threw,error,active,balances,alerts});}
  }
  return {total,failed,examples};
 });
