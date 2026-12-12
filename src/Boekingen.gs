@@ -153,6 +153,22 @@ function maakJournaalpost_(ss, opt) {
     debetGedaan = true;
     updateGrootboekSaldo_(ss, opt.credit, bedragGevalideerd, 'credit');
   } catch (saldoErr) {
+    // A row is never allowed to remain active when either balance write fails,
+    // even if the compensating debit rollback succeeds. Locate by immutable
+    // booking ID rather than getLastRow(), which can target another concurrent
+    // writer's row.
+    try {
+      const idRange = sheet.getRange(1, 1, sheet.getLastRow(), 1);
+      const idCell = idRange.createTextFinder(String(boekingId)).matchEntireCell(true).findNext();
+      if (!idCell) throw new Error('Journaalpostrij niet gevonden voor corrupt-markering: ' + boekingId);
+      sheet.getRange(idCell.getRow(), 17).setValue('CORRUPT');
+    } catch (markErr) {
+      try { noodLog_('JOURNAALPOST_CORRUPT_MARKERING_MISLUKT',
+        'boekingId=' + boekingId + ' | ' + markErr.message); } catch (_) {}
+      try { meldFataalAanOwner_('CORRUPT_MARKERING_MISLUKT',
+        'Mislukte boeking kon niet als CORRUPT worden gemarkeerd',
+        {boekingId:boekingId, fout:markErr.message}); } catch (_) {}
+    }
     if (debetGedaan) {
       // Rollback: keer debet-update om met tegengestelde zijde
       try {
@@ -162,11 +178,6 @@ function maakJournaalpost_(ss, opt) {
       } catch (rollbackErr) {
         // Triple-fail: saldi zijn nu zeker corrupt. Markeer journaalpost-rij
         // zodat rapportages 'm uitsluiten + alarmeer owner.
-        try {
-          const rij = sheet.getLastRow();
-          // Status-kolom Q (17) op CORRUPT zetten — rapportage-filter pakt dit op
-          sheet.getRange(rij, 17).setValue('CORRUPT');
-        } catch (_) {}
         try { noodLog_('SALDO_CORRUPT',
           'boekingId=' + boekingId + ' | saldo: ' + saldoErr.message +
           ' | rollback: ' + rollbackErr.message); } catch (_) {}
