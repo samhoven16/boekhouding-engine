@@ -53,10 +53,10 @@ check('LEDGER-001',()=>{
     if((fault==='debit'&&calls===1)||(['credit','rollback'].includes(fault)&&calls===2)||(fault==='rollback'&&calls===3))throw Error('injected write failure');
     balances[account]+=side==='debet'?amount:-amount;
   };
-  let threw=false;try{c.maakJournaalpost_(ss,{debet:'A',credit:'B',bedrag:100});}catch(e){threw=true;}
+  let threw=false, error=null;try{c.maakJournaalpost_(ss,{debet:'A',credit:'B',bedrag:100});}catch(e){threw=true;error=String(e && e.stack || e);}
   const active=rows.filter(r=>r[16]!=='CORRUPT').length;
   const ok=fault==='none'?!threw&&active===1&&balances.A===100&&balances.B===-100:threw&&active===0&&balances.A===0&&balances.B===0;
-  total++;if(!ok){failed++;examples.push({fault,threw,active,balances});}
+  total++;if(!ok){failed++;examples.push({fault,threw,error,active,balances});}
  }
  return {total,failed,examples};
 });
