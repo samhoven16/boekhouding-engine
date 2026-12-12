@@ -30,13 +30,35 @@ vm.runInContext(utils,ctx,{filename:'Utils.gs',timeout:2000});
 check('MONEY-001',()=>sweep(range(-100000,100000),i=>ctx.rondBedrag_((i/1000).toFixed(3)),i=>Number(halfUp(BigInt(i),10n))/100));
 function* vatCases(){for(const i of range(-10000,10000))for(const rate of [0,9,21])yield [i,rate];}
 check('MONEY-002',()=>sweep(vatCases(),([i,r])=>ctx.rondTariefCent_(i/100,r/100),([i,r])=>Number(halfUp(BigInt(i)*BigInt(r),100n))/100));
+// Fixed, independent signed half-up boundary vectors (decimal strings).
+const roundingVectors=[['1.005',1.01],['-1.005',-1.01],['2.675',2.68],['-2.675',-2.68],['0.005',0.01],['-0.005',-0.01],['1.0049',1],['-1.0049',-1],['1.005e0',1.01],['5e-3',0.01],['-5e-3',-0.01],['4.9e-3',0],['-4.9e-3',0],['1e21',0]];
+check('MONEY-003',()=>sweep(roundingVectors,([input])=>ctx.rondBedrag_(input),([,expected])=>expected));
 check('LEDGER-001',()=>{
  const examples=[]; let failed=0,total=0;
  for(const fault of ['none','debit','credit','rollback']){
   const rows=[], balances={A:0,B:0}; let calls=0;
-  const sheet={appendRow:r=>rows.push(Array.from(r)),getLastRow:()=>rows.length,getRange:(r,c)=>({setValue:v=>{rows[r-1][c-1]=v;}})};
+  const sheet={
+   appendRow:r=>rows.push(Array.from(r)),
+   getLastRow:()=>rows.length,
+   getRange:(r,c)=>({setValue:v=>{rows[r-1][c-1]=v;}}),
+   createTextFinder:value=>({
+    matchEntireCell:()=>({
+     findNext:()=>{
+      const index=rows.findIndex(row=>String(row[0])===String(value));
+      return index<0?null:{getRow:()=>index+1};
+     }
+    })
+   })
+  };
   const ss={getSheetByName:()=>sheet};
-  const c=vm.createContext({SHEETS:{JOURNAALPOSTEN:'J'},BOEKING_TYPE:{JOURNAALPOST:'J'},Logger:{log(){}},noodLog_(){},schrijfAuditLog_(){},meldFataalAanOwner_(){},valideerInvariantsVoorJournaalpost_(){},valideerTransactieFormeel_(){},naarCenten_:n=>Math.round(n*100),rondBedrag_:ctx.rondBedrag_});
+  const scriptProperties=new Map();
+  const properties={
+   getProperty:key=>scriptProperties.has(key)?scriptProperties.get(key):null,
+   setProperty:(key,value)=>{scriptProperties.set(key,String(value));return properties;},
+   deleteProperty:key=>{scriptProperties.delete(key);return properties;}
+  };
+  const alerts=[];
+  const c=vm.createContext({SHEETS:{JOURNAALPOSTEN:'J'},BOEKING_TYPE:{JOURNAALPOST:'J'},PropertiesService:{getScriptProperties:()=>properties},Logger:{log(){}},noodLog_(){},schrijfAuditLog_(){},meldFataalAanOwner_:(...args)=>alerts.push(args),valideerInvariantsVoorJournaalpost_(){},valideerTransactieFormeel_(){},naarCenten_:n=>Math.round(n*100),rondBedrag_:ctx.rondBedrag_});
   vm.runInContext(bookings,c,{filename:'Boekingen.gs',timeout:2000});
   c.volgendBoekingId_=()=> 'BK1'; c.zoekGrootboekNaam_=x=>x;
   c.updateGrootboekSaldo_=(_ss,account,amount,side)=>{
@@ -46,12 +68,16 @@ check('LEDGER-001',()=>{
   };
   let threw=false;try{c.maakJournaalpost_(ss,{debet:'A',credit:'B',bedrag:100});}catch(e){threw=true;}
   const active=rows.filter(r=>r[16]!=='CORRUPT').length;
-  const ok=fault==='none'?!threw&&active===1&&balances.A===100&&balances.B===-100:threw&&active===0&&balances.A===0&&balances.B===0;
-  total++;if(!ok){failed++;examples.push({fault,threw,active,balances});}
+  const ok=fault==='none'
+   ? !threw&&active===1&&balances.A===100&&balances.B===-100
+   : fault==='rollback'
+    ? threw&&active===0&&balances.A===100&&balances.B===0&&alerts.some(a=>a[0]==='SALDO_CORRUPT')
+    : threw&&active===0&&balances.A===0&&balances.B===0;
+  total++;if(!ok){failed++;examples.push({fault,threw,active,balances,alerts});}
  }
  return {total,failed,examples};
 });
 const out=path.join(root,'assurance-report.json');
 fs.writeFileSync(out,JSON.stringify(report,null,2)+'\n');
 console.log(JSON.stringify(report,null,2));
-process.exitCode=report.checks.length===3&&report.checks.every(c=>c.status==='PASS')?0:1;
+process.exitCode=report.checks.length===4&&report.checks.every(c=>c.status==='PASS')?0:1;

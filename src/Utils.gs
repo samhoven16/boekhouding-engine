@@ -129,10 +129,20 @@ function maandNaam_(maandNr) {
  */
 function rondBedrag_(bedrag) {
   const n = parseFloat(bedrag) || 0;
-  if (!isFinite(n)) return 0;   // "Infinity"/"1e400" -> veilig 0 (nooit Infinity in de boekhoudkern)
-  const cents = Math.round(Math.abs(n) * 100);
-  const afgerond = (n < 0 ? -cents : cents) / 100;
-  return isFinite(afgerond) ? afgerond : 0;   // overflow (bv. 1e308 * 100) -> veilig 0
+  if (!isFinite(n) || !isFinite(n * 100)) return 0;
+  // Convert the canonical decimal representation to integer cents before
+  // rounding. This avoids IEEE-754 multiplication drift at half-cent ties.
+  const parts = Math.abs(n).toString().split('e');
+  const mantissa = parts[0].split('.');
+  const fraction = mantissa[1] || '';
+  const digits = mantissa[0] + fraction;
+  const cut = mantissa[0].length + Number(parts[1] || 0) + 2;
+  if (cut < 0) return 0;
+  const whole = digits.slice(0, cut).padEnd(cut, '0') || '0';
+  const cents = BigInt(whole) + (digits.charAt(cut) >= '5' ? 1n : 0n);
+  if (cents > BigInt(Number.MAX_SAFE_INTEGER)) return 0;
+  const rounded = Number(cents) / 100;
+  return rounded === 0 ? 0 : (n < 0 ? -rounded : rounded);
 }
 
 /**
