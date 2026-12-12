@@ -37,15 +37,13 @@ check('LEDGER-001',()=>{
   const sheet={
    appendRow:r=>rows.push(Array.from(r)),
    getLastRow:()=>rows.length,
-   getRange:(r,c)=>({
-    setValue:v=>{rows[r-1][c-1]=v;},
-    createTextFinder:value=>({
-     matchEntireCell:()=>({
-      findNext:()=>{
-       const index=rows.findIndex(row=>String(row[0])===String(value));
-       return index<0?null:{getRow:()=>index+1};
-      }
-     })
+   getRange:(r,c)=>({setValue:v=>{rows[r-1][c-1]=v;}}),
+   createTextFinder:value=>({
+    matchEntireCell:()=>({
+     findNext:()=>{
+      const index=rows.findIndex(row=>String(row[0])===String(value));
+      return index<0?null:{getRow:()=>index+1};
+     }
     })
    })
   };
