@@ -80,4 +80,4 @@ check('LEDGER-001',()=>{
 const out=path.join(root,'assurance-report.json');
 fs.writeFileSync(out,JSON.stringify(report,null,2)+'\n');
 console.log(JSON.stringify(report,null,2));
-process.exitCode=report.checks.length===3&&report.checks.every(c=>c.status==='PASS')?0:1;
+process.exitCode=report.checks.length===4&&report.checks.every(c=>c.status==='PASS')?0:1;
