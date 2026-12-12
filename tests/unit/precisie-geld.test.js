@@ -4,9 +4,9 @@
  * PRECISIE-RATEL (klasse 9 — geld-exactheid). Bewijst over de invoerruimte dat
  * de geld-primitieven exact en symmetrisch zijn. Borgt de fixes van de
  * precisie-audit 2026-06-19:
- *  - parseBedrag_: US-formaat "1,234.56" werd 1,23 (eerste-komma-bug) → nu 1234,56;
- *    NL-duizendtal "1.000"→1000 blijft (gepind).
- *  - rondBedrag_: symmetrisch (geen cent-schepping bij negatief).
+ *  - parseBedrag_: NL/US-separatorconventies blijven stabiel.
+ *  - rondBedrag_: decimale half-up, symmetrisch voor niet-nulresultaten;
+ *    afgeronde nul wordt canoniek +0 om presentatie als -€ 0,00 te voorkomen.
  *  - formatBedrag_: geen "-€ 0,00" voor sub-halve-cent negatief.
  */
 'use strict';
@@ -18,10 +18,9 @@ describe('parseBedrag_ — NL én US formaat correct (chokepoint)', () => {
   const cases = [
     ['1,50', 1.5], ['99,99', 99.99],
     ['1.234,56', 1234.56], ['1.000.000,00', 1000000],
-    ['1.000', 1000], ['10.000', 10000],          // NL-duizendtal (gepind)
-    ['1.23', 1.23], ['10.50', 10.5],             // US dot-decimaal
-    ['1,234.56', 1234.56],                       // ← de US-bug: was 1,23
-    ['1,234,567.89', 1234567.89],                // ← was 1,23
+    ['1.000', 1000], ['10.000', 10000],
+    ['1.23', 1.23], ['10.50', 10.5],
+    ['1,234.56', 1234.56], ['1,234,567.89', 1234567.89],
     ['€ 1.234,56', 1234.56], [' €99,00 ', 99],
     ['-1.234,56', -1234.56],
   ];
@@ -41,21 +40,29 @@ describe('parseBedrag_ — NL én US formaat correct (chokepoint)', () => {
 });
 
 describe('rondBedrag_ — exact + symmetrisch', () => {
-  test('positief gedrag ongewijzigd (cent-exact)', () => {
-    expect(ctx.rondBedrag_(1.005)).toBeCloseTo(1.0, 2);   // float-repr: 1.00499… → 1,00
-    expect(ctx.rondBedrag_(2.675)).toBeCloseTo(2.68, 2);
-    expect(ctx.rondBedrag_(0.1 + 0.2)).toBeCloseTo(0.3, 2);
+  test('decimale half-up op positieve en negatieve tie', () => {
+    expect(ctx.rondBedrag_(1.005)).toBe(1.01);
+    expect(ctx.rondBedrag_(-1.005)).toBe(-1.01);
+    expect(ctx.rondBedrag_(2.675)).toBe(2.68);
+    expect(ctx.rondBedrag_(-2.675)).toBe(-2.68);
+    expect(ctx.rondBedrag_(0.1 + 0.2)).toBe(0.3);
   });
-  test('symmetrisch: rondBedrag_(-x) === -rondBedrag_(x) (geen cent-schepping)', () => {
+  test('symmetrisch buiten nul; nul wordt canoniek positief', () => {
     for (let cents = -50000; cents <= 50000; cents += 7) {
-      const x = cents / 1000;  // veel .xx5-randen
-      expect(ctx.rondBedrag_(-x)).toBe(-ctx.rondBedrag_(x));
+      const x = cents / 1000;
+      const positief = ctx.rondBedrag_(x);
+      const negatief = ctx.rondBedrag_(-x);
+      expect(negatief).toBe(-positief);
+      if (positief === 0) {
+        expect(Object.is(positief, -0)).toBe(false);
+        expect(Object.is(negatief, -0)).toBe(false);
+      }
     }
   });
   test('som van afgeronde delen blijft op de cent (Σ-deel = geheel)', () => {
     let som = 0;
     for (let i = 0; i < 10000; i++) som = ctx.rondBedrag_(som + 0.01);
-    expect(som).toBe(100);   // exact, geen 100.00000000001425-drift
+    expect(som).toBe(100);
   });
 });
 
